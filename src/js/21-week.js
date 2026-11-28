@@ -7,7 +7,7 @@
     return { w: null, alt: null };
   }
   function weekStats(mon) {
-    let sum = 0, n = 0, kin = 0, out = 0, pr = 0;
+    let sum = 0, n = 0, kin = 0, out = 0, pr = 0, bs = 0;
     const rows = [], today = todayStr();
     let running = false;
     for (let i = 0; i < 7; i++) {
@@ -17,12 +17,12 @@
       const live = date >= today; if (live) running = true;
       rows.push({ date, d, kin: a, out: b, bal: a - b, pr: protein(d), live });
       if (live) continue;
-      sum += a - b; kin += a; out += b; pr += protein(d); n++;
+      sum += a - b; kin += a; out += b; pr += protein(d); bs += baseAt(date); n++;
     }
     const ws = weekWeight(mon), we = weekWeight(addDays(mon, 7)), wStart = ws.w, wEnd = we.w, wStartAlt = ws.alt, wEndAlt = we.alt;
     // projection: every day without a finished entry (today included) gets the average of the finished days
     const proj = n ? { avg: sum / n, rest: 7 - n, sum: sum / n * 7 } : null;
-    return { rows, sum, n, running, avg: n ? { kin: kin / n, out: out / n, bal: sum / n, pr: pr / n } : null, expected: sum / S.kcalPerKg, proj, wStart, wEnd, wStartAlt, wEndAlt };
+    return { rows, sum, n, running, avg: n ? { kin: kin / n, out: out / n, bal: sum / n, pr: pr / n } : null, expected: sum / S.kcalPerKg, base: n ? bs / n : S.baseKcal, proj, wStart, wEnd, wStartAlt, wEndAlt };
   }
   const r5 = (x) => Math.round(x / 5) * 5;
   function stepsTxt(d) {
@@ -46,7 +46,7 @@
     });
     if (st.avg) h += `<div class="dayrow sum"><span class="dtag">Schnitt (${st.n} ${st.n === 1 ? "Tag" : "Tage"})</span><span class="dbal ${st.avg.bal > 0 ? "pos" : "neg"}">${signed(r5(st.avg.bal))} kcal</span>
         <span class="dsub">Aufnahme <b>${fmt(r5(st.avg.kin))}</b> · Verbrauch <b>${fmt(r5(st.avg.out))}</b> · Eiweiß <b>${fmt(st.avg.pr)} g</b></span>
-        <span class="dsub">Verbrauch: Grund <b>${fmt(S.baseKcal)}</b> · durch Schritte <b>${fmt(r5(st.avg.out - S.baseKcal))}</b></span></div>`;
+        <span class="dsub">Verbrauch: Grund <b>${fmt(r5(st.base))}</b> · durch Schritte <b>${fmt(r5(st.avg.out - st.base))}</b></span></div>`;
     $("weekTable").innerHTML = h;
     renderInterim(); renderReview();
     $("weekTable").querySelectorAll("button[data-date]").forEach((b) => { b.title = "Tag öffnen"; b.onclick = () => { curDay = b.dataset.date; endEdit(); location.hash = "#heute"; renderDay(); }; });

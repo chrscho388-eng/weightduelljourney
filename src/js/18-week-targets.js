@@ -5,7 +5,7 @@
   // extra steps beyond the goal never raise the target, they show up in the actual balance
   function sollBal(date) {
     const d = dayDoc(date), goal = stepAvgGoal(date), f = Math.min(stepsMap(d)[0] || 0, goal), rest = restIncline();
-    const out = burn({ steps: rest ? { 0: f, [rest]: goal - f } : { 0: goal } });
+    const out = burn({ date, steps: rest ? { 0: f, [rest]: goal - f } : { 0: goal } });
     return { bal: (d.event ? S.eventKcal : S.kcalTarget) - out, out };
   }
   function weekTargets(date) {

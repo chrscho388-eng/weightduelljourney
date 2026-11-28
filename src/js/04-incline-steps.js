@@ -24,10 +24,27 @@
   }
   // kcal per step: 0 % = walking factor, the profile's incline = its stored factor (unchanged results for older days),
   // any other incline via the same walking formula (or in proportion when the profile lacks height or age)
-  function stepFactor(pct) {
+  // burn follows the body weight: each day uses the latest weigh-in up to that day (before the first one, the start weight)
+  function weightAt(date) {
+    let best = null;
+    if (date) for (const k in days) { const d = days[k]; if (d.weight && k <= date && (!best || k > best.date)) best = d; }
+    return best ? Number(best.weight) : S.startWeight;
+  }
+  const canDerive = () => !!(S.startWeight && S.heightCm && S.age && S.speedKmh);
+  const facCache = new Map();
+  function factorsAt(date, pct) {
+    const kg = weightAt(date), key = kg + "|" + pct;
+    if (!canDerive()) return null;
+    if (!facCache.has(key)) { if (facCache.size > 200) facCache.clear(); facCache.set(key, deriveFactors({ ...S, startWeight: kg, inclinePct: pct })); }
+    return facCache.get(key);
+  }
+  // base need of a day: a base need set by hand stays fixed
+  const baseAt = (date) => S.baseKcalManual ? S.baseKcal : (factorsAt(date, 0) || S).baseKcal;
+  function stepFactor(pct, date) {
+    const f = factorsAt(date, pct || Number(S.inclinePct) || 0);
+    if (f) return pct ? f.inclineFactor : f.flatFactor;
     if (!pct) return S.flatFactor;
     if (pct === Number(S.inclinePct)) return S.inclineFactor;
-    if (S.startWeight && S.heightCm && S.age && S.speedKmh) return deriveFactors({ ...S, inclinePct: pct }).inclineFactor;
     return S.flatFactor + (S.inclineFactor - S.flatFactor) * pct / (Number(S.inclinePct) || 9);
   }
 

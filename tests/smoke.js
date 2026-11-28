@@ -357,6 +357,15 @@ const groups = [
   check(/Zwischen-Review/.test(await pg.textContent("#weekSum")), "the interim weight stands in for the missing weigh-day weight");
   await pg.click("#interimDel"); await pg.waitForTimeout(300);
   check(!(await pg.isVisible("#interimWrap")) && !(await dayNow()).interim, "interim review can be removed");
+  // 3.77: burn follows the latest weigh-in: a lower weight lowers today's base need, the day before keeps its value
+  { const base = async () => { await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150); const m = (await pg.textContent("#balanceRow")).match(/Grundverbrauch([\d.]+) kcal/); return m ? Number(m[1].replace(/\./g, "")) : null; };
+    const prevOut = () => pg.evaluate(() => [...document.querySelectorAll("#weekTable tr")].map((r) => r.textContent).join("|"));
+    const b88 = await base(); await pg.click("nav.tabs a[data-tab=woche]"); await pg.waitForTimeout(150); const wk88 = await prevOut();
+    await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-04", d = JSON.parse(localStorage.getItem(k)); d.weight = 70; localStorage.setItem(k, JSON.stringify(d)); });
+    await pg.reload(); await pg.waitForTimeout(900);
+    const b70 = await base(); await pg.click("nav.tabs a[data-tab=woche]"); await pg.waitForTimeout(150); const wk70 = await prevOut();
+    check(b88 && b70 && b88 - b70 >= 150 && b88 - b70 <= 350, "base need follows the latest weigh-in (" + b88 + " → " + b70 + ")");
+    check(wk88.split("|").filter((x) => !/läuft/.test(x)).join("|") === wk70.split("|").filter((x) => !/läuft/.test(x)).join("|"), "earlier days keep their burn when a new weight is logged"); }
   await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-04", d = JSON.parse(localStorage.getItem(k)); delete d.weight; localStorage.setItem(k, JSON.stringify(d)); });
   await pg.reload(); await pg.waitForTimeout(900);
   await pg.click("#nextWeek"); await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
