@@ -101,7 +101,7 @@
     if (m.pending || m.auto || !(m.kcal > 0) || !hasProfile) return null;
     const d = dayDoc(date), bud = dayBudget(date), meals = (d.meals || []).filter((x) => !x.pending), i = meals.indexOf(m);
     if (i < 0) return null;
-    const upTo = meals.slice(0, i + 1), cum = upTo.reduce((s, x) => s + (x.kcal || 0), 0), cp = upTo.reduce((s, x) => s + (x.protein || 0), 0);
+    const upTo = meals.slice(0, i + 1), cum = upTo.reduce((s, x) => s + (x.kcal || 0), 0) + travelExtra(d, upTo), cp = upTo.reduce((s, x) => s + (x.protein || 0), 0);
     const last = !meals.slice(i + 1).some((x) => !x.auto), r10 = (v) => fmt(Math.round(v / 10) * 10), over = cum - bud;
     const body = document.createElement("div"); body.className = "dbody";
     const P = (txt, cls) => { const p = document.createElement("p"); p.className = cls || "seen"; p.textContent = txt; body.append(p); };

@@ -87,6 +87,7 @@
       <button class="linkbtn small" type="button" id="weightShow" hidden>Heute außerplanmäßig wiegen</button>
       <p class="small muted" style="margin:6px 0 0">Die Tagesart erscheint in der Wochenübersicht, und Claude berücksichtigt sie beim Anpassen des Plans. An Event-Tagen gilt statt des normalen Kalorienziels ein freier Rahmen. Die Bilanz zählt trotzdem voll.</p>
       <label class="small evtoggle"><input type="checkbox" id="eventDay"> Event-Tag (z. B. Essen auswärts, Feier)</label>
+      <label class="small evtoggle"><input type="checkbox" id="travelDay"> Reisetag (Mahlzeiten zählen +15 %, Woche zählt nicht für die Anpassung)</label>
       <div class="status" id="saveStatus"></div>
     </div>
   </section>
@@ -296,6 +297,8 @@
         <div class="field"><label class="label" for="pWeighDay">Wiegetag (morgens; die Woche beginnt mit ihm)</label><select id="pWeighDay"><option value="0">Montag</option><option value="1" selected>Dienstag</option><option value="2">Mittwoch</option><option value="3">Donnerstag</option><option value="4">Freitag</option><option value="5">Samstag</option><option value="6">Sonntag</option></select></div>
       </div>
       <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pRail" style="width:auto"> Hände beim Gehen locker abgestützt (−5 % Verbrauch)</label>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pCalib" style="width:auto"> Verbrauch jede Woche an den Gewichtsverlauf anpassen</label>
+      <p class="small muted" id="pCalibInfo" style="margin:4px 0 0"></p>
     </details>
     <details class="panel changelog"><summary>Schrittziele</summary>
       <p class="small muted" style="margin:10px 0 6px">Ab welchem Datum gilt welches Ziel. „Mindestens“ ist das Ziel für leichtere Tage (leer = gleich dem Ziel).</p>

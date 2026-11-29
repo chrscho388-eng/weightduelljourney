@@ -8,7 +8,7 @@
     const kin = intake(d), pr = protein(d), out = burn(d), bal = kin - out;
     const target = d.event ? S.eventKcal : S.kcalTarget;
     $("gKcal").textContent = fmt(kin);
-    $("gKcalOf").textContent = (d.event ? `Event-Tag, Rahmen ${fmt(S.eventKcal)} kcal` : `von ${fmt(target)} kcal`) + (kin > target ? ` · ${fmt(kin - target)} drüber` : ` · noch ${fmt(target - kin)}`);
+    $("gKcalOf").textContent = (d.travel ? `inkl. ${fmt(travelExtra(d))} kcal Reise-Zuschlag · ` : "") + (d.event ? `Event-Tag, Rahmen ${fmt(S.eventKcal)} kcal` : `von ${fmt(target)} kcal`) + (kin > target ? ` · ${fmt(kin - target)} drüber` : ` · noch ${fmt(target - kin)}`);
     $("gKcalBar").firstElementChild.style.width = Math.min(100, kin / target * 100) + "%";
     $("gKcalBar").classList.toggle("over", kin > target);
     $("gProt").textContent = fmt(pr) + " g";
@@ -24,7 +24,8 @@
     const avgBal = wdays.length ? wdays.reduce((a, x) => a + intake(x) - burn(x), 0) / wdays.length : null;
     $("balanceRow").innerHTML =
       (() => { const bp = burnParts(d); return bp.manual ? `<span>Verbrauch (von Hand gesetzt)</span><b>${fmt(out)} kcal</b>` :
-        `<span>Grundverbrauch</span><b>${fmt(bp.base)} kcal</b><span>Durch Schritte</span><b>${fmt(bp.steps)} kcal</b><span>Verbrauch gesamt</span><b>${fmt(out)} kcal</b>`; })() +
+        `<span>Grundverbrauch</span><b>${fmt(bp.base)} kcal</b><span>Durch Schritte</span><b>${fmt(bp.steps)} kcal</b><span>Verbrauch gesamt</span><b>${fmt(out)} kcal</b>` +
+        (bp.calib !== 1 ? `<span class="small muted">angepasst an Gewichtsverlauf</span><b class="small muted">${bp.calib > 1 ? "+" : "−"}${fmt(Math.round(Math.abs(bp.calib - 1) * 100))} %</b>` : ""); })() +
       `<span>Bilanz heute</span><b class="${bal > 0 ? "pos" : "neg"}">${signed(bal)} kcal</b>` +
       (avgBal != null ? `<span>Schnitt ${wn >= 1 ? "Woche " + wn : "dieser Woche"} (${wdays.length} ${wdays.length === 1 ? "Tag" : "Tage"})</span><b class="${avgBal > 0 ? "pos" : "neg"}">${signed(Math.round(avgBal / 5) * 5)} kcal</b>` : "");
 
@@ -97,7 +98,7 @@
     $("moveHead").textContent = weighNow ? "Bewegung und Gewicht" : "Bewegung";
     { const sel = $("dayType"), list = dayTypes(), sig = JSON.stringify(list); if (sel.dataset.sig !== sig) { sel.innerHTML = list.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(""); sel.dataset.sig = sig; } }
     if (document.activeElement !== $("dayType")) $("dayType").value = d.dayType || defaultType(curDay);
-    $("eventDay").checked = !!d.event;
+    $("eventDay").checked = !!d.event; $("travelDay").checked = !!d.travel;
   }
   function defaultType(s) {
     const pd = ((plans[mondayOf(s)] || {}).days || []).find((x) => x.date === s);

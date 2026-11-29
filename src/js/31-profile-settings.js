@@ -85,6 +85,7 @@
     const p = {};
     for (const [id, k] of Object.entries(PF)) { const v = $(id).value.trim(); p[k] = NUMS.includes(k) ? (v === "" ? null : Number(v)) : v; }
     p.handrail = $("pRail").checked;
+    p.autoCalib = $("pCalib").checked;
     p.autoSyncHourly = $("pAutoSync").checked;
     { const own = cleanTypes(), ids = new Set(DAY_TYPES.map((t) => t.id).concat(own.map((t) => t.id))); p.dayTypes = own; p.dayTypeWeek = formWeek.map((id, w) => ids.has(id) ? id : DAY_WEEK[w]); }
     { const words = (id) => [...new Set($(id).value.split(/\n|,/).map((x) => x.trim()).filter(Boolean))].slice(0, 60); p.pantryExtra = words("pPantryExtra"); p.pantryOff = words("pPantryOff"); const g = Number($("pEggG").value); p.eggWhiteG = $("pEggG").value.trim() !== "" && g >= 20 && g <= 50 ? g : null; }
@@ -116,9 +117,17 @@
     $("pCalc").textContent = txt;
   }
   Object.keys(PF).concat(["pRail"]).forEach((id) => $(id).addEventListener("input", calcPreview));
+  // the settings text about the current calibration (also refreshed when the tab opens: days arrive after the profile)
+  function calibInfo() {
+    const c = calibFor(wkStart(todayStr())), pc = (f) => (f > 1 ? "+" : f < 1 ? "−" : "±") + fmt(Math.round(Math.abs(f - 1) * 100)) + " %";
+      $("pCalibInfo").textContent = "Vergleicht erwartete und gewogene Abnahme der letzten 4 Wochen (ohne die erste Woche und Wochen mit Reisetagen) und korrigiert den Verbrauch zwischen −15 % und +5 %. " +
+        (c.weeks < 2 ? `Noch zu wenig passende Wochen (${c.weeks} von mindestens 2), bis dahin ±0 %.` : `Diese Woche: ${pc(c.f)} aus ${c.weeks} Wochen${c.raw != null && Math.round(c.raw * 100) / 100 !== c.f ? ` (gemessen ${pc(c.raw)}, begrenzt)` : ""}${S.autoCalib === false ? ", ausgeschaltet" : ""}.`);
+  }
   function fillForm() {
     for (const [id, k] of Object.entries(PF)) if (document.activeElement !== $(id)) $(id).value = S[k] ?? (id === "pSpeed" ? 3.5 : id === "pWeighDay" ? 1 : id === "pStartD" ? todayStr() : "");
     $("pRail").checked = !!S.handrail;
+    $("pCalib").checked = S.autoCalib !== false;
+    calibInfo();
     // while a settings field has the focus, a sync must not reset the rows being edited
     if (!$("view-einstellungen").contains(document.activeElement)) {
     $("pAutoSync").checked = S.autoSyncHourly !== false;

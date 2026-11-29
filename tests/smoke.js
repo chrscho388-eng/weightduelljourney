@@ -366,6 +366,32 @@ const groups = [
     const b70 = await base(); await pg.click("nav.tabs a[data-tab=woche]"); await pg.waitForTimeout(150); const wk70 = await prevOut();
     check(b88 && b70 && b88 - b70 >= 150 && b88 - b70 <= 350, "base need follows the latest weigh-in (" + b88 + " → " + b70 + ")");
     check(wk88.split("|").filter((x) => !/läuft/.test(x)).join("|") === wk70.split("|").filter((x) => !/läuft/.test(x)).join("|"), "earlier days keep their burn when a new weight is logged"); }
+  // 3.78: travel day counts meals 15 % more; the burn is calibrated weekly from the weigh-ins (switch, on by default)
+  { const P = "kurs:data/users/local/profile", D = (d) => P + "/days/" + d;
+    await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+    const kin = async () => Number((await pg.textContent("#gKcal")).replace(/\./g, ""));
+    const k0 = await kin(); await pg.check("#travelDay"); await pg.waitForTimeout(300);
+    const k1 = await kin(), own = (await dayNow()).meals.filter((m) => !m.auto).reduce((a, m) => a + m.kcal, 0);
+    check((await dayNow()).travel === true && k1 - k0 === Math.round(own * 0.15) && /Reise-Zuschlag/.test(await pg.textContent("#gKcalOf")), "travel day counts the meals 15 % more (" + k0 + " → " + k1 + ")");
+    await pg.uncheck("#travelDay"); await pg.waitForTimeout(300);
+    check((await kin()) === k0, "unticking the travel day removes the surcharge");
+    // three earlier weeks without weight change at 2,000 kcal and no steps: the model burn (~2,230) is too high → about −10 %
+    const prof0 = await pg.evaluate((P) => localStorage.getItem(P), P);
+    await pg.evaluate(([P, D0]) => { const pr = JSON.parse(localStorage.getItem(P)); pr.startWeightDate = "2026-09-29"; localStorage.setItem(P, JSON.stringify(pr));
+      const start = new Date("2026-10-06T12:00:00Z");
+      for (let i = 0; i < 21; i++) { const d = new Date(start.getTime() + i * 864e5).toISOString().slice(0, 10);
+        localStorage.setItem(D0 + d, JSON.stringify({ date: d, meals: [{ id: "c" + i, label: "Kalibrier-Essen", kcal: 2000, protein: 100 }], ...(i % 7 === 0 ? { weight: 90 } : {}), updatedAt: "2026-10-30T00:00:00.000Z" })); } }, [P, P + "/days/"]);
+    await pg.reload(); await pg.waitForTimeout(900);
+    const br = await pg.textContent("#balanceRow");
+    check(/angepasst an Gewichtsverlauf−10 %/.test(br), "burn is calibrated from the weigh-ins (" + (br.match(/Gewichtsverlauf.{0,8}/) || [""])[0] + ")");
+    await pg.click("nav.tabs a[data-tab=einstellungen]"); await pg.waitForTimeout(150);
+    { const ci = await pg.textContent("#pCalibInfo"); check(await pg.isChecked("#pCalib") && /Diese Woche: −10 % aus 3 Wochen/.test(ci), "calibration switch is on by default and explains the factor (" + ci.slice(-60) + ")"); }
+    await pg.evaluate((P) => { const pr = JSON.parse(localStorage.getItem(P)); pr.autoCalib = false; localStorage.setItem(P, JSON.stringify(pr)); }, P);
+    await pg.reload(); await pg.waitForTimeout(900); await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+    check(!/angepasst an Gewichtsverlauf/.test(await pg.textContent("#balanceRow")), "switched off: no calibration");
+    await pg.evaluate(([P, D0, prof0]) => { localStorage.setItem(P, prof0); const start = new Date("2026-10-06T12:00:00Z");
+      for (let i = 0; i < 21; i++) localStorage.removeItem(D0 + new Date(start.getTime() + i * 864e5).toISOString().slice(0, 10)); }, [P, P + "/days/", prof0]);
+    await pg.reload(); await pg.waitForTimeout(900); await pg.click("nav.tabs a[data-tab=woche]"); await pg.waitForTimeout(150); }
   await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-04", d = JSON.parse(localStorage.getItem(k)); delete d.weight; localStorage.setItem(k, JSON.stringify(d)); });
   await pg.reload(); await pg.waitForTimeout(900);
   await pg.click("#nextWeek"); await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
