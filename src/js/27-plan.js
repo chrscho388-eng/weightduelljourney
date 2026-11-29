@@ -9,8 +9,20 @@
     if (notesWeek !== curPlan || document.activeElement !== el) el.value = (S.planNotes || {})[curPlan] || "";
     notesWeek = curPlan;
   }
-  $("planNotesSave").onclick = async () => {
-    if (!base) { setStatus("planNotesStatus", "Speicher nicht erreichbar.", true); return; }
+  $("planNotesSave").onclick = () => saveNotes();
+  // save the notes, then let Claude rebuild the week from them (same way as "Plan ändern": direct, or at the next sync)
+  $("planRebuild").onclick = async () => {
+    const b = !$("planAdjustBtn").hidden ? $("planAdjustBtn") : !$("planLaterBtn").hidden ? $("planLaterBtn") : null;
+    if (!b) { setStatus("planNotesStatus", "Claude ist hier nicht erreichbar. Richte im Profil einen API-Schlüssel oder den Abgleich ein.", true); return; }
+    if (!$("planNotes").value.trim()) { setStatus("planNotesStatus", "Schreib zuerst Hinweise für die Woche.", true); return; }
+    if (!(await saveNotes())) return;
+    $("planPrompt").value = (curPlan <= todayStr() ? "Erstelle den Plan ab heute neu (Tage vor heute nicht ändern)" : "Erstelle den Plan für die ganze Woche neu") +
+      ", auf Basis der Hinweise für diese Woche. Gerichte möglichst nicht aus den letzten zwei Wochen wiederholen.";
+    setStatus("planNotesStatus", "Hinweise gespeichert, der Plan wird neu erstellt.");
+    b.click();
+  };
+  async function saveNotes() {
+    if (!base) { setStatus("planNotesStatus", "Speicher nicht erreichbar.", true); return false; }
     const txt = $("planNotes").value.trim().slice(0, 1500), week = curPlan;
     const notes = { ...(S.planNotes || {}) };
     if (txt) notes[week] = txt; else delete notes[week];
@@ -18,10 +30,10 @@
     Object.keys(notes).forEach((k) => { if (k < addDays(mondayOf(todayStr()), -28)) delete notes[k]; });
     const next = { ...S, planNotes: notes, updatedAt: new Date().toISOString() };
     $("planNotesSave").disabled = true;
-    try { await base.set(next); S = next; setStatus("planNotesStatus", txt ? "Gespeichert. Fließt in den Plan für diese Woche ein." : "Hinweise gelöscht."); }
-    catch (e) { setStatus("planNotesStatus", "Speichern fehlgeschlagen.", true); }
+    try { await base.set(next); S = next; setStatus("planNotesStatus", txt ? "Gespeichert. Fließt in den Plan für diese Woche ein." : "Hinweise gelöscht."); return true; }
+    catch (e) { setStatus("planNotesStatus", "Speichern fehlgeschlagen.", true); return false; }
     finally { $("planNotesSave").disabled = false; }
-  };
+  }
   function renderPlan() {
     renderPlanNotes();
     renderRules();

@@ -220,6 +220,10 @@ const groups = [
   await pg.fill("#planPrompt", "Freitag Sushi"); await pg.click("#planLaterBtn"); await pg.waitForTimeout(300);
   const plm = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/plans/2026-11-02")));
   check(plm.planChange === "Mittwoch Pizza | Freitag Sushi" && (await pg.textContent("#planBody")).includes("2 Anpassungen angefordert"), "second plan wish is added, not replacing the first");
+  // 3.80: "Plan neu erstellen" saves the week notes and asks Claude to rebuild the plan from them
+  await pg.fill("#planNotes", "Mittwoch Abendtermin, Freitag auswärts"); await pg.click("#planRebuild"); await pg.waitForTimeout(400);
+  { const pr = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile"))), pn = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/plans/2026-11-02")));
+    check((pr.planNotes || {})["2026-11-02"] === "Mittwoch Abendtermin, Freitag auswärts" && /\| Erstelle den Plan ab heute neu .*auf Basis der Hinweise/.test(pn.planChange), "'Plan neu erstellen' saves the notes and requests a rebuild"); }
   // standing wishes for all plans
   await pg.fill("#planRuleNew", "Kein Frühstück"); await pg.check("#rulesApply"); await pg.click("#planRulesSave"); await pg.waitForTimeout(400);
   await pg.fill("#planRuleNew", "Kein Fisch"); await pg.press("#planRuleNew", "Enter"); await pg.waitForTimeout(400);
