@@ -555,15 +555,26 @@ const groups = [
   await openSettings();
   const goals0 = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile")).stepGoals || []);
   check((await pg.$$("#stepGoalList > div")).length === goals0.length, "step goal rows show the stored goals");
-  await pg.click("#stepGoalAdd");
+  await pg.click("#stepGoalAdd"); await pg.waitForTimeout(300); // the new row is saved at once and drawn again
   const rows = await pg.$$("#stepGoalList > div"), last = rows[rows.length - 1];
   const ins = await last.$$("input"); await ins[0].fill("2026-12-01"); await ins[1].fill("20000"); await ins[2].fill("12000");
   await pg.fill("#pFullDays", "4"); await pg.click("#pSave2"); await pg.waitForTimeout(400);
   const sg3 = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile")));
-  check(sg3.stepGoals.some((g) => g.from === "2026-12-01" && g.steps === 20000 && g.min === 12000) && sg3.stepFullDays === 4, "step goal and full days per week are saved");
+  check(sg3.stepGoals.some((g) => g.from === "2026-12-01" && g.steps === 20000 && g.min === 12000) && sg3.stepFullDays === 4, "step goal and full days per week are saved " + JSON.stringify([sg3.stepGoals, sg3.stepFullDays]));
   await pg.click("#stepGoalList > div:last-child button"); await pg.fill("#pFullDays", ""); await pg.click("#pSave2"); await pg.waitForTimeout(400);
   const sg4 = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile")));
   check(sg4.stepGoals.length === goals0.length && sg4.stepFullDays === 5, "removing the row and clearing full days restores the standard");
+  // 3.79: step goals are saved without "Speichern"; unsaved settings survive a profile update (sync)
+  { const prof = () => pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile")));
+    await pg.fill("#pEvent", "3500");
+    await pg.click("#stepGoalAdd"); await pg.waitForTimeout(300);
+    const r2 = await pg.$$("#stepGoalList > div"), i2 = await r2[r2.length - 1].$$("input");
+    await i2[0].fill("2026-12-07"); await i2[1].fill("17000"); await i2[1].press("Tab"); await pg.waitForTimeout(400);
+    check((await prof()).stepGoals.some((g) => g.from === "2026-12-07" && g.steps === 17000), "a step goal is saved as soon as the field is left");
+    check((await pg.inputValue("#pEvent")) === "3500" && /Ungespeicherte Änderungen/.test(await pg.textContent("#pStatus2")) && (await prof()).eventKcal === 3000, "unsaved settings are not reset by a profile update");
+    await pg.fill("#pEvent", ""); await pg.click("#pSave2"); await pg.waitForTimeout(400);
+    await pg.click("#stepGoalList > div:last-child button"); await pg.waitForTimeout(400);
+    check((await prof()).stepGoals.length === goals0.length && (await prof()).eventKcal === 3000, "removing a step goal is saved right away"); }
   // fixed daily entries (3.59)
   await openSettings();
   const fxRows = await pg.$$eval("#fixedBox input[type=text]", (e) => e.map((x) => x.value));

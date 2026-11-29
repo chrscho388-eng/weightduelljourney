@@ -2,8 +2,20 @@
   const PF = { pName: "name", pSex: "sex", pAge: "age", pHeight: "heightCm", pStartW: "startWeight", pStartD: "startWeightDate", pGoalW: "goalWeight", pGoalD: "goalDate", pKcal: "kcalTarget", pProt: "proteinTarget", pProtOpt: "proteinOptimum", pSpeed: "speedKmh", pWeighDay: "weighDay", pHints: "estimateHints" };
   const NUMS = ["age", "heightCm", "startWeight", "goalWeight", "kcalTarget", "proteinTarget", "proteinOptimum", "speedKmh", "weighDay"];
   $("pAutoSync").onchange = () => { saveProfile({ autoSyncHourly: $("pAutoSync").checked }); };
-  // step goals: list of {from, steps, min?}; edited rows live in formGoals until the profile is saved
+  // step goals: list of {from, steps, min?}; every finished change is saved right away (no "Speichern" needed)
   let formGoals = [];
+  async function saveGoals() {
+    const fd = $("pFullDays").value.trim() === "" ? 5 : Math.max(0, Math.min(7, Math.round(Number($("pFullDays").value))));
+    const ok = await saveProfile({ stepGoals: cleanGoals(), stepFullDays: fd });
+    setStatus("goalStatus", ok ? "Schrittziele gespeichert." : "Speichern fehlgeschlagen.", !ok);
+  }
+  // other settings wait for "Speichern": while they have unsaved changes, a sync or reload must not reset the form
+  let formDirty = false;
+  const IMMEDIATE = ["pAutoSync", "pFullDays"];
+  ["input", "change"].forEach((ev) => [$("profileForm"), $("view-einstellungen")].forEach((el) => el.addEventListener(ev, (e) => {
+    if (IMMEDIATE.includes(e.target.id) || e.target.closest("#stepGoalList")) return;
+    formDirty = true;
+  })));
   function renderGoalRows() {
     const box = $("stepGoalList"); box.innerHTML = "";
     formGoals.forEach((g, i) => {
@@ -11,11 +23,13 @@
       row.innerHTML = `<span>ab</span><input type="date" value="${esc(g.from || "")}" aria-label="gilt ab" style="width:auto"><input type="number" inputmode="numeric" min="0" step="500" value="${g.steps ?? ""}" placeholder="Ziel" aria-label="Schrittziel" style="width:90px"><input type="number" inputmode="numeric" min="0" step="500" value="${g.min ?? ""}" placeholder="mindestens" aria-label="Mindestens" style="width:100px"><button type="button" class="x" aria-label="Zeile entfernen">×</button>`;
       const [d, st, mn, x] = row.querySelectorAll("input,button");
       d.oninput = () => { g.from = d.value; }; st.oninput = () => { g.steps = st.value === "" ? "" : Number(st.value); }; mn.oninput = () => { g.min = mn.value === "" ? "" : Number(mn.value); };
-      x.onclick = () => { formGoals.splice(i, 1); renderGoalRows(); };
+      [d, st, mn].forEach((inp) => inp.onchange = saveGoals);
+      x.onclick = () => { formGoals.splice(i, 1); renderGoalRows(); saveGoals(); };
       box.append(row);
     });
   }
-  $("stepGoalAdd").onclick = () => { const last = formGoals[formGoals.length - 1]; formGoals.push({ from: todayStr(), steps: last ? last.steps : "", min: last ? last.min : "" }); renderGoalRows(); };
+  $("stepGoalAdd").onclick = () => { const last = formGoals[formGoals.length - 1]; formGoals.push({ from: todayStr(), steps: last ? last.steps : "", min: last ? last.min : "" }); renderGoalRows(); saveGoals(); };
+  $("pFullDays").onchange = saveGoals;
   const cleanGoals = () => formGoals.filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.from || "") && Number(g.steps) > 0).map((g) => ({ from: g.from, steps: Number(g.steps), ...(Number(g.min) > 0 && Number(g.min) < Number(g.steps) ? { min: Number(g.min) } : {}) })).sort((a, b) => a.from < b.from ? -1 : 1);
   // day types: formTypes (list) and formWeek (standard per weekday) live here until the profile is saved
   let formTypes = DAY_TYPES.map((t) => ({ ...t })), formWeek = DAY_WEEK.slice();
@@ -124,6 +138,7 @@
         (c.weeks < 2 ? `Noch zu wenig passende Wochen (${c.weeks} von mindestens 2), bis dahin ±0 %.` : `Diese Woche: ${pc(c.f)} aus ${c.weeks} Wochen${c.raw != null && Math.round(c.raw * 100) / 100 !== c.f ? ` (gemessen ${pc(c.raw)}, begrenzt)` : ""}${S.autoCalib === false ? ", ausgeschaltet" : ""}.`);
   }
   function fillForm() {
+    if (formDirty && hasProfile) { calibInfo(); pStat("Ungespeicherte Änderungen: tippe auf „Speichern“, damit sie bleiben."); return; }
     for (const [id, k] of Object.entries(PF)) if (document.activeElement !== $(id)) $(id).value = S[k] ?? (id === "pSpeed" ? 3.5 : id === "pWeighDay" ? 1 : id === "pStartD" ? todayStr() : "");
     $("pRail").checked = !!S.handrail;
     $("pCalib").checked = S.autoCalib !== false;
@@ -134,7 +149,8 @@
     $("pPantryExtra").value = (S.pantryExtra || []).join("\n"); $("pPantryOff").value = (S.pantryOff || []).join("\n"); $("pEggG").value = S.eggWhiteG ?? "";
     formTypes = dayTypes().map((t) => ({ ...t })); formWeek = (S.dayTypeWeek && S.dayTypeWeek.length === 7 ? S.dayTypeWeek : DAY_WEEK).slice(); renderTypes();
     formFixed = JSON.parse(JSON.stringify(fixedConfig().byType)); renderFixed();
-    formGoals = (S.stepGoals || []).map((g) => ({ from: g.from, steps: g.steps, min: g.min ?? "" })); renderGoalRows(); $("pFullDays").value = S.stepFullDays != null && S.stepFullDays !== 5 ? S.stepFullDays : "";
+    // rows are drawn again only when the stored goals differ (a goal saved right away must not lose the row being typed in)
+    if (JSON.stringify(S.stepGoals || []) !== JSON.stringify(cleanGoals())) { formGoals = (S.stepGoals || []).map((g) => ({ from: g.from, steps: g.steps, min: g.min ?? "" })); renderGoalRows(); } $("pFullDays").value = S.stepFullDays != null && S.stepFullDays !== 5 ? S.stepFullDays : "";
     $("pEvent").value = S.eventKcal !== DEFAULTS.eventKcal ? S.eventKcal : ""; $("pKcalKg").value = S.kcalPerKg !== DEFAULTS.kcalPerKg ? S.kcalPerKg : ""; $("pBase").value = S.baseKcalManual ?? "";
     try { $("pBaseAuto").textContent = fmt(deriveFactors({ ...S, ...readForm() }).baseKcal); } catch (e) {}
     }
@@ -159,6 +175,7 @@
     $("pSave").disabled = true; $("pSave2").disabled = true;
     try {
       await base.set(next);
+      formDirty = false;
       if (!days[p.startWeightDate] || !days[p.startWeightDate].weight) saveDay(p.startWeightDate, (d) => { d.weight = p.startWeight; });
       pStat("Gespeichert.");
       if (!hasProfile) location.hash = "#heute";
