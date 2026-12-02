@@ -51,15 +51,19 @@
     return t;
   }
   function mealDetails(m) {
-    if (!m.photo && !m.seen && !(m.parts && m.parts.length)) return null;
+    if (!m.photo && !(m.photos && m.photos.length) && !m.seen && !(m.parts && m.parts.length)) return null;
     const det = document.createElement("details"); det.className = "mdet";
-    const su = document.createElement("summary"); su.textContent = m.photo ? "Foto und Zusammensetzung" : "Zusammensetzung"; det.append(su);
+    // every photo of the entry (several can be sent with one request), not only the first
+    const pics = (m.photos && m.photos.length ? m.photos : [m.photo]).filter(Boolean);
+    const su = document.createElement("summary"); su.textContent = pics.length ? (pics.length > 1 ? pics.length + " Fotos und Zusammensetzung" : "Foto und Zusammensetzung") : "Zusammensetzung"; det.append(su);
     const body = document.createElement("div"); body.className = "dbody";
-    if (m.photo && String(m.photo).startsWith(PHOTO_REF)) {
-      const p = document.createElement("p"); p.className = "small muted";
-      if (STANDALONE && syncCfg()) { p.textContent = "Foto wird geladen …"; photoFetch(m.photo.slice(PHOTO_REF.length)); } else p.textContent = STANDALONE ? "Foto liegt im Daten-Repo (Sync einrichten, um es zu sehen)." : "Das Foto ist in der echten App gespeichert.";
-      body.append(p);
-    } else if (m.photo) { const img = document.createElement("img"); img.className = "mphoto"; img.alt = "Foto: " + m.label; img.src = m.photo; body.append(img); }
+    pics.forEach((ph, i) => {
+      if (String(ph).startsWith(PHOTO_REF)) {
+        const p = document.createElement("p"); p.className = "small muted";
+        if (STANDALONE && syncCfg()) { p.textContent = "Foto wird geladen …"; photoFetch(ph.slice(PHOTO_REF.length)); } else p.textContent = STANDALONE ? "Foto liegt im Daten-Repo (Sync einrichten, um es zu sehen)." : "Das Foto ist in der echten App gespeichert.";
+        body.append(p);
+      } else { const img = document.createElement("img"); img.className = "mphoto"; img.alt = "Foto " + (i + 1) + ": " + m.label; img.src = ph; body.append(img); }
+    });
     if (m.seen) { const p = document.createElement("p"); p.className = "seen"; p.textContent = m.seen; body.append(p); }
     if (m.parts && m.parts.length) body.append(partsTable(m.parts));
     det.append(body);

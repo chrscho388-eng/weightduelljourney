@@ -279,6 +279,10 @@ const groups = [
   await pg.fill("#mealText", "Fertiggericht, Etikett"); await pg.click("#sendBtn"); await pg.waitForTimeout(800);
   const d6 = (await dayNow()).meals.find((m) => m.request === "Fertiggericht, Etikett");
   check(d6 && d6.photos && d6.photos.length === 2 && d6.photo === d6.photos[0], "several photos sent with one request");
+  // 3.81: all photos of the entry are shown, not only the first
+  { const li = pg.locator('#mealList li:has(.mname button:text-is("Fertiggericht, Etikett"))');
+    const su = await li.locator(".mdet:not(.mfit) summary").textContent(); await li.locator(".mdet:not(.mfit) summary").click(); await pg.waitForTimeout(100);
+    check(/2 Fotos/.test(su) && (await li.locator("img.mphoto, .dbody p.small").count()) === 2, "an entry with two photos shows both (" + su + ")"); }
   // with an API key Claude reads the menu right away and proposes the office-day lunches
   let estImgs = -1;
   await pg.route("https://api.anthropic.com/**", (r) => { const body = r.request().postData() || ""; if (body.includes("korrigiert")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ seen: "", items: [{ label: "Testessen ohne Soße", kcal: 515, protein: 42, parts: [{ name: "Reis", grams: 100, kcal: 350, protein: 7 }, { name: "Hähnchen", grams: 150, kcal: 165, protein: 35 }] }], note: "" }) }] }) });
