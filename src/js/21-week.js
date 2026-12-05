@@ -1,10 +1,19 @@
   // ---- week ----
   // only finished days count: today (and later) is still running and stays out of sums, averages and expectations
-  // weight on a regular weigh day; without one, the latest interim weigh-in of the week before stands in ({w, alt: date})
+  // weight on a regular weigh day; without one, the latest weigh-in of the six days before stands in ({w, alt: date}).
+  // Only once the weigh day is over (an interim review counts at once). If the last weigh-in is the weigh day before,
+  // there is nothing new: the value stays open ({w: null, missed: true}) instead of showing ±0.
   function weekWeight(day) {
     const d = days[day]; if (d && d.weight) return { w: d.weight, alt: null };
-    for (let i = 1; i <= 6; i++) { const x = addDays(day, -i), dx = days[x]; if (dx && dx.interim && dx.weight) return { w: dx.weight, alt: x }; }
-    return { w: null, alt: null };
+    const over = day < todayStr();
+    for (let i = 1; i <= 6; i++) { const x = addDays(day, -i), dx = days[x]; if (dx && dx.weight && (over || dx.interim)) return { w: dx.weight, alt: x, interim: !!dx.interim }; }
+    return { w: null, alt: null, missed: over };
+  }
+  // the note in the week overview when a weigh day had no weight
+  function weightNote(day, ww) {
+    const dd = `${WD[weekday(day)]} ${dm(day)}`;
+    if (ww.alt) return (day < todayStr() ? `Kein Gewicht am ${dd}, verwendet: ` : `Statt ${dd}: `) + `${WD[weekday(ww.alt)]} ${dm(ww.alt)} (${fmtW(ww.w)} kg${ww.interim ? ", Zwischen-Review" : ""})`;
+    return ww.missed ? `Kein Gewicht am ${dd} und keine Wiegung davor seit dem letzten Wiegetag` : "";
   }
   function weekStats(mon) {
     let sum = 0, n = 0, kin = 0, out = 0, pr = 0, bs = 0;
@@ -20,9 +29,10 @@
       sum += a - b; kin += a; out += b; pr += protein(d); bs += baseAt(date); n++;
     }
     const ws = weekWeight(mon), we = weekWeight(addDays(mon, 7)), wStart = ws.w, wEnd = we.w, wStartAlt = ws.alt, wEndAlt = we.alt;
+    const wNotes = [weightNote(mon, ws), weightNote(addDays(mon, 7), we)].filter(Boolean);
     // projection: every day without a finished entry (today included) gets the average of the finished days
     const proj = n ? { avg: sum / n, rest: 7 - n, sum: sum / n * 7 } : null;
-    return { rows, sum, n, running, avg: n ? { kin: kin / n, out: out / n, bal: sum / n, pr: pr / n } : null, expected: sum / S.kcalPerKg, base: n ? bs / n : S.baseKcal, proj, wStart, wEnd, wStartAlt, wEndAlt };
+    return { rows, sum, n, running, avg: n ? { kin: kin / n, out: out / n, bal: sum / n, pr: pr / n } : null, expected: sum / S.kcalPerKg, base: n ? bs / n : S.baseKcal, proj, wStart, wEnd, wStartAlt, wEndAlt, wNotes };
   }
   const r5 = (x) => Math.round(x / 5) * 5;
   function stepsTxt(d) {
@@ -56,6 +66,6 @@
         <div><div class="label">Summe Bilanz</div><div class="num" style="font-size:20px">${signed(r5(st.sum))} kcal</div><div class="small muted">${st.n} von 7 Tagen erfasst</div></div>
         <div><div class="label">Erwartet</div><div class="num" style="font-size:20px">${signedKg(st.expected)}</div><div class="small muted">Summe / ${fmt(S.kcalPerKg)} kcal pro kg</div></div>
         <div id="weekProj"><div class="label">Hochgerechnet</div><div class="num" style="font-size:20px">${signedKg(st.proj.sum / S.kcalPerKg)}</div><div class="small muted">${st.proj.rest ? `Schnitt ${signed(r5(st.proj.avg))} kcal × ${st.proj.rest} ${st.proj.rest === 1 ? "Resttag" : "Resttage"}` : "alle 7 Tage abgeschlossen"}</div></div>
-        <div><div class="label">Tatsächlich (${WD[S.weighDay ?? 1]} → ${WD[S.weighDay ?? 1]})</div><div class="num" style="font-size:20px">${actual == null ? "offen" : signedKg(actual)}</div><div class="small muted">${st.wStartAlt || st.wEndAlt ? `Gewicht vom ${[st.wStartAlt, st.wEndAlt].filter(Boolean).map((x) => WD[weekday(x)] + " " + dm(x)).join(" und ")} (Zwischen-Review) · ` : ""}${st.wStart ? fmtW(st.wStart) : "?"} → ${st.wEnd ? fmtW(st.wEnd) : "Di " + dm(addDays(curWeek, 8))} kg</div></div>
-      </div>`;
+        <div><div class="label">Tatsächlich (${WD[S.weighDay ?? 1]} → ${WD[S.weighDay ?? 1]})</div><div class="num" style="font-size:20px">${actual == null ? "offen" : signedKg(actual)}</div><div class="small muted">${st.wStart ? fmtW(st.wStart) : "?"} → ${st.wEnd ? fmtW(st.wEnd) : WD[weekday(addDays(curWeek, 7))] + " " + dm(addDays(curWeek, 7))} kg</div></div>
+      </div>${st.wNotes.length ? `<p class="small muted" id="weightNote" style="margin:8px 0 0">⚠ ${st.wNotes.map(esc).join(". ")}.</p>` : ""}`;
   }
