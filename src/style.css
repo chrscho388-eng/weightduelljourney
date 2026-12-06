@@ -94,6 +94,8 @@ h3 { font-family: var(--font-display); font-weight: 600; font-size: 18px; margin
 .wgoal { margin-top: 12px; }
 .features h4 { margin: 12px 0 4px; font-size: 14px; } .features ul { margin: 0; padding-left: 18px; } .features li { margin: 2px 0; }
 .review p { margin: 0 0 8px; }
+.dayrep { margin-top: 10px; } .dayrep > summary { cursor: pointer; font-weight: 600; } .dayrep[open] > summary { margin-bottom: 8px; }
+#dayReportBox .btnrow { margin-top: 8px; }
 .aireview { border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 4px; } .aireview ul { margin: 0 0 8px; padding-left: 20px; } .aireview li { margin: 2px 0; } .review p:last-child { margin-bottom: 0; } .review b.k { font-family: var(--font-data); font-weight: 500; }
 .wgoal h3 { margin: 0 0 6px; font-size: 15px; }
 .wgoal .balance-row { margin-top: 0; }

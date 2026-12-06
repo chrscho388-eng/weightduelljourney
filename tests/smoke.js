@@ -353,6 +353,23 @@ const groups = [
   await pg.click("#reviewAiBtn"); await pg.waitForTimeout(300);
   const wk0 = await pg.evaluate(() => { const k = Object.keys(localStorage).find((x) => /profile\/days\/2026-10-27$/.test(x)); return k ? JSON.parse(localStorage.getItem(k)) : null; });
   check(wk0 && wk0.reviewRequested === true && /beim nächsten Abgleich/.test(await pg.textContent("#reviewAiStatus")), "without direct Claude the analysis is requested for the sync");
+  // 3.83: daily report – yesterday's report is made on opening (direct Claude), the button makes an interim report for today
+  { let drPrompts = [];
+    const drRoute = (r) => { const body = r.request().postData() || ""; if (!body.includes("Werte diesen abgeschlossenen Tag") && !body.includes("Zwischenstand für den laufenden Tag")) return r.fallback(); drPrompts.push(body);
+      return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ summary: body.includes("Zwischenstand") ? "Bisher solide." : "Guter Tag mit Defizit.", tip: "Morgen früh Eiweiß einplanen." }) }] }) }); };
+    await pg.route("https://api.anthropic.com/**", drRoute);
+    await pg.click("#sendMode [data-send-mode=direct]").catch(() => {}); await pg.evaluate(() => localStorage.setItem("kurs:sendMode", "direct"));
+    await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-03", d = JSON.parse(localStorage.getItem(k)); delete d.dayReport; delete d.dayReportRequested; localStorage.setItem(k, JSON.stringify(d)); });
+    await pg.reload(); await pg.waitForTimeout(1200); await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(300);
+    const y = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-03")));
+    const yt = await pg.textContent("#dayReportY").catch(() => "");
+    check(y.dayReport && y.dayReport.summary === "Guter Tag mit Defizit." && !y.dayReport.live && /Tagesreport gestern/.test(yt) && /Guter Tag mit Defizit/.test(yt) && /Eiweiß/.test(yt), "yesterday's daily report is made on opening and shown on today");
+    await pg.click("#dayReportBtn"); await pg.waitForTimeout(500);
+    const td = await dayNow();
+    check(td.dayReport && td.dayReport.live && /Zwischenreport heute/.test(await pg.textContent("#dayReportBox")) && /Bisher solide/.test(await pg.textContent("#dayReportCur")), "the button makes an interim report for today");
+    const n0 = drPrompts.length; await pg.reload(); await pg.waitForTimeout(1200);
+    check(drPrompts.length === n0, "an existing report is not made again on opening");
+    await pg.unroute("https://api.anthropic.com/**", drRoute); }
   await pg.unroute("https://api.anthropic.com/**", revRoute);
   // 3.76: interim review on a day with a weigh-in; its weight stands in when the weigh day has none
   await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(100);
