@@ -81,7 +81,7 @@
     <div class="panel">
       <div class="fields">
         <div id="stepFields" style="display:contents"></div>
-        <div class="field" id="weightField"><label class="label" for="weight">Gewicht (kg)</label><input id="weight" type="number" inputmode="decimal" min="40" step="0.01" placeholder="nüchtern" enterkeyhint="done"></div>
+        <div class="field" id="weightField"><label class="label" for="weight">Gewicht (kg)</label><input id="weight" type="number" inputmode="decimal" min="40" step="0.01" placeholder="nüchtern" enterkeyhint="done"><div class="small muted" id="scaleHint" hidden></div></div>
         <div class="field"><label class="label" for="dayType">Tagesart</label>
           <select id="dayType"><option value="HO">Home Office</option><option value="Büro">Büro</option><option value="WE">Wochenende</option><option value="Frei">Feiertag / frei</option></select></div>
       </div>
@@ -278,7 +278,7 @@
         <li>Steigungen, Tempo, Wiegetag, Schrittziele, Tagesarten und feste Einträge (zum Beispiel dein Kaffee), Event-Rahmen und Einkaufsliste anpassen. Alle Werte sind vorbelegt.</li>
         <li>Hinweise für die Schätzung, zum Beispiel welche Marke dein Joghurt hat.</li>
         <li>Helle oder dunkle Darstellung.</li>
-        <li>Handy-App: Erinnerung ans Wiegen und an die Schritte, Daten sicher in deinem eigenen GitHub-Konto, Updates kommen von selbst.</li>
+        <li>Handy-App: Erinnerung ans Wiegen und an die Schritte, Schritte vom Handy-Schrittzähler und Gewicht von der Waage (Health Connect), Daten sicher in deinem eigenen GitHub-Konto, Updates kommen von selbst.</li>
         <li>Web-App: gleicht beim Öffnen von selbst mit Claude ab (höchstens alle 2 Stunden), „Sync“ oben rechts sofort.</li>
       </ul>
     </div></details>
@@ -345,6 +345,13 @@
         <div class="small remrow"><input type="checkbox" id="remWeigh"><label for="remWeigh">Wiegen (<span id="remWeighDay">Dienstag</span>)</label><input type="time" id="remWeighT" value="07:00" aria-label="Uhrzeit Wiege-Erinnerung"></div>
         <div class="small remrow"><input type="checkbox" id="remSteps"><label for="remSteps">Schritte, falls noch keine eingetragen</label><input type="time" id="remStepsT" value="20:30" aria-label="Uhrzeit Schritte-Erinnerung"></div>
         <p class="small muted" style="margin:6px 0 0">Die Erinnerung kommt nur, wenn Gewicht bzw. Schritte für den Tag noch fehlen.</p>
+    </details>
+    <details class="panel changelog" id="phoneBox" hidden><summary>Handy-Schritte und Waage</summary>
+        <div class="small remrow"><input type="checkbox" id="phStepsOn"><label for="phStepsOn">Schritte vom Handy übernehmen (Schrittzähler des Handys)</label></div>
+        <p class="small muted" id="phStepsInfo" style="margin:2px 0 8px"></p>
+        <div class="small remrow"><input type="checkbox" id="phScaleOn"><label for="phScaleOn">Gewicht von der Waage übernehmen (Health Connect)</label></div>
+        <p class="small muted" id="phScaleInfo" style="margin:2px 0 0"></p>
+        <p class="small muted" style="margin:6px 0 0">Die Handy-Schritte zählen als flache Schritte, ab dem Einschalten. Schritte ohne Handy (z. B. Gehband) trägst du weiter selbst ein. Von der Waage kommt die erste Wiegung des Tages; ein selbst eingetragenes Gewicht wird nie überschrieben.</p>
     </details>
     <details class="panel changelog" id="setSyncBox"><summary>Abgleich und Daten</summary>
       <label class="small" id="autoSyncWrap" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pAutoSync" style="width:auto"> Stündlicher Abgleich mit der Handy-App (Claude, 07–23 Uhr)</label>

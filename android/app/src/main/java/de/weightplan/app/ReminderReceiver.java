@@ -35,6 +35,14 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (kind != null) maybeNotify(ctx, kind);
         }
         schedule(ctx); // after a reminder, a reboot or an app update: plan the next ones
+        if (PhoneSteps.on(ctx)) {
+            // the day's last step reading, or the first one after a restart (the counter starts at 0 again)
+            final PendingResult pr = goAsync();
+            String date = PhoneSteps.ACTION.equals(action) ? PhoneSteps.alarmDate() : null;
+            PhoneSteps.read(ctx, date, () -> { PhoneSteps.schedule(ctx); pr.finish(); });
+        } else {
+            PhoneSteps.schedule(ctx);
+        }
     }
 
     static String today() {

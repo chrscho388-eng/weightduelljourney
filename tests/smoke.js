@@ -586,6 +586,40 @@ const groups = [
   const offDay = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-04")));
   check(!offDay.meals.some((m) => m.id === "coffee") && (offDay.fixedOff || []).includes("coffee"), "removed fixed entry stays removed after the sync");
   check(putsAfter >= 1 && nPut === putsAfter && putsAfter <= 3, "no endless sync after removing a fixed entry (" + putsAfter + " then " + nPut + " uploads)");
+  // 3.85: phone steps and scale weight from the real app
+  await pg.addInitScript(() => { window.__setup = []; Object.assign(window.WeightplanAndroid, { phoneSteps: () => "{}", phoneRefresh: () => {}, phoneSetup: (st, sc, ask) => { window.__setup.push([st, sc, ask]); } }); });
+  await pg.evaluate(() => localStorage.removeItem("kurs:phone")); await pg.reload(); await pg.waitForTimeout(1500);
+  check(JSON.stringify(await pg.evaluate(() => window.__setup)) === "[[true,true,true]]", "phone steps and scale on by default, permissions asked the first time");
+  const dayOf = async () => JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-04")));
+  const burnSteps = async () => pg.$eval("#balanceRow", (e) => { const c = [...e.children]; const i = c.findIndex((x) => x.textContent === "Durch Schritte"); return Number(c[i + 1].textContent.replace(/\D/g, "")); });
+  await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+  const bs0 = await burnSteps(), man0 = (await dayOf()).flatSteps || null;
+  await pg.evaluate(() => window.__wpPhoneSteps(JSON.stringify({ "2026-11-04": 4321, "2026-11-05": 99 }))); await pg.waitForTimeout(300);
+  const ph1 = await dayOf();
+  check(ph1.phoneSteps === 4321 && (ph1.flatSteps || null) === man0 && !(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-05"))), "phone steps saved apart from the typed flat steps, no future days");
+  check(await pg.inputValue("#steps_phone") === "4.321" && /ohne Handy/.test(await pg.textContent('label[for="steps_0"]')), "day shows 'vom Handy' and 'ohne Handy'");
+  check(await burnSteps() > bs0, "phone steps add to the burn (" + bs0 + " → " + await burnSteps() + ")");
+  await pg.fill("#steps_0", "1000"); await pg.dispatchEvent("#steps_0", "change"); await pg.waitForTimeout(200);
+  const ph2 = await dayOf();
+  check(ph2.steps["0"] === 1000 && ph2.flatSteps === 1000 && ph2.phoneSteps === 4321 && await pg.inputValue("#steps_0") === "1000", "typed flat steps stay separate from the phone steps");
+  await pg.evaluate(() => window.__wpScale(JSON.stringify({ "2026-11-03": { kg: 90.1, at: "07:00" }, "2026-11-04": { kg: 88.9, at: "07:12" } }))); await pg.waitForTimeout(300);
+  const sc1 = await dayOf();
+  check(sc1.weight === 88.9 && sc1.scale.kg === 88.9 && !(JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-03")) || "{}").scale), "scale weight fills an empty day, nothing before switching it on");
+  check(await pg.isVisible("#scaleHint") && /Waage: 88,9 kg um 07:12/.test(await pg.textContent("#scaleHint")), "scale hint shown at the weight");
+  await pg.fill("#weight", "89.5"); await pg.dispatchEvent("#weight", "change"); await pg.waitForTimeout(200);
+  await pg.evaluate(() => window.__wpScale(JSON.stringify({ "2026-11-04": { kg: 88.7, at: "06:50" } }))); await pg.waitForTimeout(300);
+  const sc2 = await dayOf();
+  check(sc2.weight === 89.5 && sc2.scale.kg === 88.7 && /anderer Wert/.test(await pg.textContent("#scaleHint")), "a typed weight is never replaced by the scale");
+  await pg.fill("#weight", ""); await pg.dispatchEvent("#weight", "change"); await pg.waitForTimeout(200);
+  await pg.evaluate(() => window.__wpScale(JSON.stringify({ "2026-11-04": { kg: 88.7, at: "06:50" } }))); await pg.waitForTimeout(300);
+  check(!(await dayOf()).weight, "a deleted weight does not come back from the scale");
+  await openSettings();
+  await pg.evaluate(() => { window.__wpHcInfo("Verbunden, letzte Wiegung 2026-11-04 06:50: 88.7 kg."); window.__wpPhoneInfo("Aktiv, heute bisher 4321 Schritte vom Handy."); });
+  check(await pg.isVisible("#phoneBox") && /Health Connect: Verbunden/.test(await pg.textContent("#phScaleInfo")) && /4321/.test(await pg.textContent("#phStepsInfo")), "settings show the phone and Health Connect state");
+  await pg.uncheck("#phScaleOn"); await pg.waitForTimeout(100);
+  check(JSON.stringify((await pg.evaluate(() => window.__setup)).slice(-1)) === "[[true,false,false]]", "switching the scale off reaches the app");
+  await pg.reload(); await pg.waitForTimeout(1500);
+  check(JSON.stringify(await pg.evaluate(() => window.__setup)) === "[[true,false,false]]", "after a restart the switches are sent without asking again");
   }],
   ["E-einstellungen", async ({ pg, errors, openSettings, check }) => {
   // settings tab: numbers with defaults (3.59)

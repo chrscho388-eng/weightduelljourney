@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
      * Version of the native shell (Java code, bridge, manifest). Raise it whenever something here changes:
      * releases with a higher number need a real APK install; all others only swap the page (no installer).
      */
-    static final int NATIVE = 6;
+    static final int NATIVE = 7;
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
@@ -170,8 +170,61 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final int HC_REQUEST = 9, STEPS_REQUEST = 8;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        phoneRefresh();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == STEPS_REQUEST) {
+            if (hcAskPending) { hcAskPending = false; askHc(); } else phoneRefresh();
+        }
+    }
+
+    /** Calls window.<fn>(arg) on the page, if the page defines it. */
+    private void toJs(final String fn, final String arg) {
+        runOnUiThread(() -> webView.evaluateJavascript("window." + fn + " && window." + fn + "(" + JSONObject.quote(arg) + ")", null));
+    }
+
+    private SharedPreferences phonePrefs() {
+        return PhoneSteps.prefs(this);
+    }
+
+    /** Reads the step counter and the weighings from Health Connect and hands both to the page. */
+    private void phoneRefresh() {
+        if (PhoneSteps.on(this)) {
+            PhoneSteps.read(this, null, () -> {
+                toJs("__wpPhoneSteps", PhoneSteps.days(this));
+                toJs("__wpPhoneInfo", PhoneSteps.info(this));
+            });
+        }
+        if (phonePrefs().getBoolean("scale", false)) {
+            new Thread(() -> {
+                try {
+                    if (!HealthScale.available(this)) { toJs("__wpHcInfo", "Health Connect ist auf diesem Handy nicht verfügbar oder muss aktualisiert werden."); return; }
+                    if (!HealthScale.granted(this)) { toJs("__wpHcInfo", "Keine Berechtigung für Gewicht: Schalter aus- und wieder einschalten, um sie zu erteilen."); return; }
+                    String json = HealthScale.read(this, System.currentTimeMillis() - 14L * 24 * 3600 * 1000);
+                    toJs("__wpScale", json);
+                    JSONObject o = new JSONObject(json);
+                    String last = null;
+                    for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) { String k = it.next(); if (last == null || k.compareTo(last) > 0) last = k; }
+                    toJs("__wpHcInfo", last == null ? "Verbunden, keine Wiegung in den letzten 14 Tagen."
+                            : "Verbunden, letzte Wiegung " + last + " " + o.getJSONObject(last).optString("at") + ": " + o.getJSONObject(last).optDouble("kg") + " kg.");
+                } catch (Throwable e) {
+                    toJs("__wpHcInfo", "Health Connect: Fehler beim Lesen (" + e.getClass().getSimpleName() + ").");
+                }
+            }).start();
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == HC_REQUEST) { phoneRefresh(); return; }
         if (requestCode != FILE_CHOOSER_REQUEST) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
@@ -281,8 +334,65 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
+    private boolean hcAskPending;
+
+    /** Opens Health Connect's permission screen when weight may not be read yet; refreshes otherwise. */
+    private void askHc() {
+        new Thread(() -> {
+            try {
+                if (HealthScale.available(this) && !HealthScale.granted(this)) {
+                    runOnUiThread(() -> {
+                        try {
+                            startActivityForResult(HealthScale.permissionIntent(this), HC_REQUEST);
+                        } catch (Exception e) {
+                            toJs("__wpHcInfo", "Berechtigungsdialog von Health Connect ließ sich nicht öffnen.");
+                        }
+                    });
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+            phoneRefresh();
+        }).start();
+    }
+
     /** Called from the page as window.WeightplanAndroid. */
     private class Bridge {
+        /** Stored phone steps per day as JSON, e.g. {"2026-12-06":5321}. */
+        @JavascriptInterface
+        public String phoneSteps() {
+            return PhoneSteps.days(MainActivity.this);
+        }
+
+        /** Reads steps and weighings again; results come through __wpPhoneSteps, __wpScale and the info callbacks. */
+        @JavascriptInterface
+        public void phoneRefresh() {
+            MainActivity.this.phoneRefresh();
+        }
+
+        /**
+         * Switches phone steps and scale weight on or off; asks for the missing permissions
+         * when ask is true (first start, or the user just switched it on).
+         */
+        @JavascriptInterface
+        public void phoneSetup(boolean steps, boolean scale, boolean ask) {
+            SharedPreferences.Editor e = phonePrefs().edit().putBoolean("on", steps).putBoolean("scale", scale);
+            if (steps && !PhoneSteps.on(MainActivity.this)) e.remove("last"); // counting starts again now, not with the steps while it was off
+            e.apply();
+            PhoneSteps.schedule(MainActivity.this);
+            if (!steps) toJs("__wpPhoneInfo", "Aus.");
+            if (!scale) toJs("__wpHcInfo", "Aus.");
+            if (ask && steps && !PhoneSteps.allowed(MainActivity.this) && PhoneSteps.hasSensor(MainActivity.this)) {
+                // one dialog at a time: Health Connect asks after this one
+                hcAskPending = scale;
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.ACTIVITY_RECOGNITION"}, STEPS_REQUEST));
+            } else if (ask && scale) {
+                askHc();
+            } else {
+                MainActivity.this.phoneRefresh();
+            }
+        }
+
         /** Photos that arrived after the app was restarted (camera open while the system ended the app), as a JSON array of data URLs; empty afterwards. */
         @JavascriptInterface
         public String takePendingPhotos() {

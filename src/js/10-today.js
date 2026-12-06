@@ -93,8 +93,9 @@
     const setIf = (id, val) => { const el = $(id); if (document.activeElement !== el) el.value = val ?? ""; };
     renderStepFields(d);
     setIf("weight", d.weight || "");
+    renderScaleHint(d);
     // weight only on the weigh day (Tuesday), on days that already have one, or on request
-    const weighNow = weekday(curDay) === (S.weighDay ?? 1) || !!d.weight || weightExtra === curDay;
+    const weighNow = weekday(curDay) === (S.weighDay ?? 1) || !!d.weight || !!(d.scale && d.scale.kg) || weightExtra === curDay;
     $("weightField").hidden = !weighNow; $("weightShow").hidden = weighNow;
     $("moveHead").textContent = weighNow ? "Bewegung und Gewicht" : "Bewegung";
     { const sel = $("dayType"), list = dayTypes(), sig = JSON.stringify(list); if (sel.dataset.sig !== sig) { sel.innerHTML = list.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(""); sel.dataset.sig = sig; } }

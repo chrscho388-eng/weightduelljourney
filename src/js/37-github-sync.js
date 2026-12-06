@@ -126,7 +126,7 @@
     setTimeout(syncNow, 800);
     $("dataBox").hidden = false; $("verBox").hidden = false;
     try { const v = window.WeightplanAndroid && window.WeightplanAndroid.getVersion ? window.WeightplanAndroid.getVersion() : ""; if (v) { $("appVersion").textContent = "App-Version " + v; $("appVersion").hidden = false; } } catch (e) {}
-    initUpdates(); initReminders();
+    initUpdates(); initReminders(); initPhone();
     $("profilIntro").textContent = "Deine Angaben und Einträge bleiben auf diesem Gerät. Niemand sonst sieht sie.";
     if (lsGet(LS + "apiKey")) $("apiKey").placeholder = "gespeichert";
     $("keySave").onclick = () => {

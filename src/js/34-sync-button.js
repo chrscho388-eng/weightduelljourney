@@ -32,5 +32,5 @@
       hdrMsg(e && e.code === "not_granted" ? "Der Sync braucht deine Freigabe für Claude Code Remote. Tippe erneut und erlaube den Zugriff." : "Der Abgleich ließ sich nicht starten. Tippe später erneut auf Sync.", true);
     } finally { setTimeout(() => { b.disabled = false; }, 20000); }
   };
-  function renderAll() { reportToday(); updateSyncBtn(); syncRemDay(); renderTop(); if (hasProfile) { renderDay(); renderWeek(); renderHistory(); renderInsights(); renderExpChart(); renderDaily(); renderPlan(); } }
+  function renderAll() { reportToday(); phoneApply(); updateSyncBtn(); syncRemDay(); renderTop(); if (hasProfile) { renderDay(); renderWeek(); renderHistory(); renderInsights(); renderExpChart(); renderDaily(); renderPlan(); } }
 

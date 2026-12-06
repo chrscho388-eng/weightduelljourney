@@ -2,7 +2,13 @@
   // Older days only have flatSteps (0 %) and inclineSteps (at S.inclinePct); new saves fill those too, for older app versions.
   const inclineList = () => [...new Set((Array.isArray(S.inclines) ? S.inclines : [S.inclinePct || 9]).map(Number).filter((x) => x > 0))].sort((a, b) => a - b);
   const restIncline = () => Math.max(0, ...inclineList()); // the steps still missing to the goal are planned at the highest incline
+  // phoneSteps (real app: the phone's step counter) count as flat steps on top of the typed ones ("ohne Handy")
   function stepsMap(d) {
+    const m = stepsRaw(d), p = Math.round(Number(d && d.phoneSteps) || 0);
+    if (p > 0) m[0] = (m[0] || 0) + p;
+    return m;
+  }
+  function stepsRaw(d) {
     const m = {};
     const f = Number(d && d.flatSteps) || 0, i = Number(d && d.inclineSteps) || 0, ip = Number(S.inclinePct) || 0;
     if (d && d.steps && typeof d.steps === "object") {
@@ -16,7 +22,7 @@
     return m;
   }
   function setSteps(d, pct, v) {
-    const m = stepsMap(d);
+    const m = stepsRaw(d);
     if (v) m[pct] = v; else delete m[pct];
     if (Object.keys(m).length) d.steps = m; else delete d.steps;
     const inc = Object.entries(m).reduce((a, [p, n]) => a + (Number(p) > 0 ? n : 0), 0);
