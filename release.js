@@ -7,7 +7,11 @@ const msg = process.argv[2];
 if (!msg || msg.startsWith("--")) { console.error('Aufruf: node release.js "Nachricht" [--no-push]'); process.exit(1); }
 run("node", ["build.js"]);
 run("node", ["lint.js"]);
-run("node", ["tests/smoke.js", "kurs.html"]);
+// the full smoke test leaves a stamp (hash of kurs.html + tests); the same files are not tested twice
+const stamp = () => require("crypto").createHash("sha256").update(fs.readFileSync(__dirname + "/kurs.html")).update(fs.readFileSync(__dirname + "/tests/smoke.js")).update(fs.readFileSync(__dirname + "/tests/fixture.json")).digest("hex");
+let passed = ""; try { passed = fs.readFileSync(__dirname + "/tests/.passed", "utf8").trim(); } catch (e) {}
+if (passed === stamp()) console.log("Tests für genau diesen Stand schon bestanden, übersprungen.");
+else run("node", ["tests/smoke.js", "kurs.html"]);
 const copy = "/mnt/project-files/abnehmplan/app/kurs.html";
 if (fs.existsSync(copy)) { fs.copyFileSync("kurs.html", copy); run("cmp", ["kurs.html", copy]); console.log("Kopie nach " + copy + " geprüft"); }
 run("git", ["add", "-A"]);

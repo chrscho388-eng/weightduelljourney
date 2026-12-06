@@ -362,13 +362,21 @@ const groups = [
     await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-03", d = JSON.parse(localStorage.getItem(k)); delete d.dayReport; delete d.dayReportRequested; localStorage.setItem(k, JSON.stringify(d)); });
     await pg.reload(); await pg.waitForTimeout(1200); await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(300);
     const y = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-03")));
-    const yt = await pg.textContent("#dayReportY").catch(() => "");
-    check(y.dayReport && y.dayReport.summary === "Guter Tag mit Defizit." && !y.dayReport.live && /Tagesreport gestern/.test(yt) && /Guter Tag mit Defizit/.test(yt) && /Eiweiß/.test(yt), "yesterday's daily report is made on opening and shown on today");
+    const onToday = await pg.textContent("#dayReportBox");
+    await pg.click("#prevDay"); await pg.waitForTimeout(200);
+    const yt = await pg.textContent("#dayReportCur").catch(() => "");
+    check(y.dayReport && y.dayReport.summary === "Guter Tag mit Defizit." && !y.dayReport.live && !/Guter Tag mit Defizit/.test(onToday) && /Tagesreport Di 03\.11\./.test(yt) && /Guter Tag mit Defizit/.test(yt) && /Eiweiß/.test(yt), "yesterday's daily report is made on opening and shown on its own day only");
+    await pg.click("#nextDay"); await pg.waitForTimeout(200);
     await pg.click("#dayReportBtn"); await pg.waitForTimeout(500);
     const td = await dayNow();
     check(td.dayReport && td.dayReport.live && /Zwischenreport heute/.test(await pg.textContent("#dayReportBox")) && /Bisher solide/.test(await pg.textContent("#dayReportCur")), "the button makes an interim report for today");
     const n0 = drPrompts.length; await pg.reload(); await pg.waitForTimeout(1200);
     check(drPrompts.length === n0, "an existing report is not made again on opening");
+    // an interim report of a finished day is replaced by the full report
+    await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-03", d = JSON.parse(localStorage.getItem(k)); d.dayReport = { summary: "Bisher solide.", tip: "x", at: "2026-11-03T15:00:00.000Z", live: true }; localStorage.setItem(k, JSON.stringify(d)); });
+    await pg.reload(); await pg.waitForTimeout(1200);
+    const y2 = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-03")));
+    check(y2.dayReport && !y2.dayReport.live && y2.dayReport.summary === "Guter Tag mit Defizit.", "an interim report is replaced by the full report after the day");
     await pg.unroute("https://api.anthropic.com/**", drRoute); }
   await pg.unroute("https://api.anthropic.com/**", revRoute);
   // 3.76: interim review on a day with a weigh-in; its weight stands in when the weigh day has none
@@ -706,4 +714,9 @@ const groups = [
   await b.close();
   if (fails.length) { console.log(`\n${fails.length} check(s) failed`); process.exit(1); }
   console.log("\nall checks passed");
+  // stamp for release.js: only a full run of the built page counts
+  if (!process.argv.includes("--quick") && path.basename(file) === "kurs.html") {
+    const h = require("crypto").createHash("sha256"); [file, __filename, path.join(__dirname, "fixture.json")].forEach((f) => h.update(fs.readFileSync(f)));
+    fs.writeFileSync(path.join(__dirname, ".passed"), h.digest("hex"));
+  }
 })().catch((e) => { console.error(e); process.exit(1); });

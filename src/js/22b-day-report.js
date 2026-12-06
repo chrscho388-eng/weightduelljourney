@@ -61,10 +61,9 @@ Antworte NUR mit JSON: {"summary": "1–2 Sätze Einschätzung des Tages${live ?
   function renderDayReport() {
     const box = $("dayReportBox"), t = todayStr();
     if (!hasProfile || curDay > t) { box.hidden = true; return; }
-    const y = addDays(t, -1), showY = curDay === t && (dayDoc(y).meals || []).length;
+    // a day's report sits on that day only
     const cur = dayDoc(curDay), has = cur.dayReport || cur.dayReportRequested;
     let h = "";
-    if (showY) h += `<details class="panel review dayrep" id="dayReportY"${dayDoc(y).dayReport ? " open" : ""}><summary>Tagesreport gestern (${WD[weekday(y)]} ${dm(y)})</summary>${dayReportHtml(y)}</details>`;
     if (curDay !== t || has) h += `<details class="panel review dayrep" id="dayReportCur"${curDay !== t ? " open" : ""}><summary>${curDay === t ? "Zwischenreport heute" : "Tagesreport " + WD[weekday(curDay)] + " " + dm(curDay)}</summary>${dayReportHtml(curDay)}</details>`;
     h += `<div class="btnrow"><button class="btn ghost" type="button" id="dayReportBtn">${curDay === t ? "Zwischenreport erstellen" : has ? "Tagesreport neu erstellen" : "Tagesreport erstellen"}</button></div><div class="status" id="dayReportStatus"></div>`;
     box.innerHTML = h; box.hidden = false;

@@ -6,3 +6,4 @@ android/app/build/
 android/local.properties
 android/app/src/main/assets/
 .lint-app.js
+tests/.passed
