@@ -68,7 +68,7 @@
       if (!directNow()) {
         // queue: Claude re-estimates at the next sync; the old values count until then
         const id = e.id, day = e.day; medit = null;
-        saveDay(day, (doc) => { doc.meals = (doc.meals || []).map((x) => x.id === id ? { ...x, pending: true, request: (fresh ? String(e.orig.label) : `Korrektur dieses Eintrags. Bisher: ${before}. Änderung: ${change}`).slice(0, 600) } : x); });
+        saveDay(day, (doc) => { doc.meals = (doc.meals || []).map((x) => x.id === id ? { ...x, pending: true, reqAt: new Date().toISOString(), request: (fresh ? String(e.orig.label) : `Korrektur dieses Eintrags. Bisher: ${before}. Änderung: ${change}`).slice(0, 600) } : x); });
         setStatus("estStatus", "An Claude geschickt. Die neue Schätzung kommt beim nächsten Abgleich, bis dahin zählen die bisherigen Werte.");
         return;
       }

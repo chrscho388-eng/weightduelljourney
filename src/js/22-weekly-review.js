@@ -13,10 +13,13 @@
       stepOk: ds.filter((o) => { const g = stepGoalFor(o.x); return g && stepsOf(o.d) >= g.full; }).length };
     if (pre && !logged(dayDoc(sun))) r.withSun = r.sum + sollBal(sun).bal;
     const st = weekStats(mon); r.wStart = st.wStart; r.wEnd = st.wEnd; r.wStartAlt = st.wStartAlt; r.wEndAlt = st.wEndAlt;
-    // pace over the last two weeks of weigh-ins, for the adjustment rules
+    // pace for the adjustment rules: the same weight trend as the forecast (5 weeks up to the weigh day after the week), in kg per week lost
     const ws = weighIns().filter((w) => w.date <= addDays(mon, 7));
-    const w2 = ws.filter((w) => w.date >= addDays(ws.length ? ws[ws.length - 1].date : today, -14));
-    if (w2.length >= 2 && w2[w2.length - 1].date > w2[0].date) r.pace = (w2[0].weight - w2[w2.length - 1].weight) / ((toUTC(w2[w2.length - 1].date) - toUTC(w2[0].date)) / (7 * 864e5));
+    const tr = weightTrend(addDays(mon, 7));
+    if (tr) { r.pace = -tr.rate * 7; r.trN = tr.n; r.trFrom = tr.from; }
+    r.balPace = r.sum / n * 7 / S.kcalPerKg; // what the balance of the logged days means per week
+    r.cal = calibAt(mon);
+    r.todayW = Number((days[today] || {}).weight) || null;
     r.lastW = ws.length ? ws[ws.length - 1] : { date: S.startWeightDate, weight: S.startWeight };
     r.ms = milestones().find((m) => m.date >= today && m.kg < r.lastW.weight) || null;
     r.f = forecast();
@@ -37,10 +40,17 @@
     const altTxt = [r.wStartAlt, r.wEndAlt].filter(Boolean).map((x) => `${WD[weekday(x)]} ${dm(x)}`).join(" und ");
     if (r.wStart && r.wEnd) { const act = r.wEnd - r.wStart; h += `<p><b>Gewicht (${altTxt ? "Ersatzgewicht vom " + altTxt : wdS + " → " + wdS}):</b> ${fmtW(r.wStart)} → ${fmtW(r.wEnd)} kg, also ${k(signedKg(act))} gegenüber ${signedKg(exp)} erwartet${Math.abs(act - exp) >= 0.5 ? " – einzelne Wiegungen schwanken stark (Wasser), aussagekräftig ist der Trend über zwei Wochen" : ""}.</p>`; }
     else h += `<p><b>Gewicht:</b> Vergleich nach dem Wiegen am ${wdS} ${dm(tue)}${r.wStart ? ` (Start ${fmtW(r.wStart)} kg)` : ""}.</p>`;
-    if (r.ms) h += `<p><b>Zwischenziel:</b> ${fmt(r.ms.kg, 1)} kg bis ${dm(r.ms.date)}, noch ${k(fmt(r.lastW.weight - r.ms.kg, 1) + " kg")}.</p>`;
+    // balance and scale side by side, so a gap between them is visible (and whether the calibration already corrects it)
+    if (r.pace != null) {
+      const cal = r.cal || {}, calTxt = cal.off ? "Die Anpassung des Verbrauchs ist ausgeschaltet." : cal.weeks >= 2 ? (Math.abs(cal.f - 1) >= 0.005 ? `Der Verbrauch ist schon um ${signed(Math.round((cal.f - 1) * 100))} % an die Waage angepasst.` : "Die Anpassung an die Waage ändert den Verbrauch gerade nicht.") : "Für die Anpassung des Verbrauchs fehlen noch volle Wochen mit Wiegung.";
+      h += `<p><b>Tempo:</b> laut Bilanz ${k(signedKg(r.balPace))} pro Woche, laut Waage ${k(signedKg(-r.pace))} pro Woche (Trend aus ${r.trN} Wiegungen seit ${dm(r.trFrom)}). ${calTxt}</p>`;
+    }
+    // the remaining kg only with a weight from today; otherwise it would quietly use an old weigh-in
+    if (r.ms) h += `<p><b>Zwischenziel:</b> ${fmt(r.ms.kg, 1)} kg bis ${dm(r.ms.date)}${r.todayW ? `, noch ${k(fmt(r.todayW - r.ms.kg, 1) + " kg")}` : ""}.</p>`;
     if (r.f.eta) { const wk = Math.round((toUTC(S.goalDate) - toUTC(r.f.eta)) / (7 * 864e5)); h += `<p><b>Prognose:</b> ${fmt(S.goalWeight, 1)} kg etwa am ${k(dm(r.f.eta) + r.f.eta.slice(0, 4))}${wk > 0 ? `, ${wk} ${wk === 1 ? "Woche" : "Wochen"} vor der Deadline` : wk < 0 ? `, ${-wk} ${wk === -1 ? "Woche" : "Wochen"} nach der Deadline` : ""}.</p>`; }
     let rec;
-    if (r.pace == null || weekNo(r.mon) < 2) rec = "Weiter so. Angepasst wird frühestens mit zwei Wochen Wiegedaten.";
+    if (r.pre) rec = `kommt nach dem Wiegen am ${wdS} ${dm(tue)}.`;
+    else if (r.pace == null || weekNo(r.mon) < 2) rec = "Weiter so. Angepasst wird frühestens mit zwei Wochen Wiegedaten.";
     else if (r.pace < 0.5) rec = `Nur ${fmt(r.pace, 1)} kg pro Woche: zuerst Einträge und Schritte prüfen, bleibt es so, das Kalorienziel um 150 kcal senken.`;
     else if (r.pace <= 1.2) rec = `${fmt(r.pace, 1)} kg pro Woche liegen im Zielbereich – alles so lassen.`;
     else rec = `${fmt(r.pace, 1)} kg pro Woche sind schnell. Fühlst du dich gut, passt das; bei Müdigkeit oder Hunger das Ziel auf 2.200 kcal anheben.`;

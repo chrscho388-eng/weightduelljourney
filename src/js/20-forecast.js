@@ -3,18 +3,21 @@
   const weighIns = () => Object.values(days).filter((d) => d.weight).sort((a, b) => a.date < b.date ? -1 : 1);
   // trend = mean of all weigh-ins in the 14 days up to each weigh-in
   const trendAt = (ws, i) => avgOf(ws.filter((x, j) => j <= i && x.date >= addDays(ws[i].date, -13)).map((x) => x.weight));
+  // weight trend in kg per day: least squares over the weigh-ins of the 5 weeks up to end (forecast and weekly review use the same)
+  function weightTrend(end) {
+    const rec = weighIns().filter((w) => w.date <= end && w.date >= addDays(end, -35));
+    if (rec.length < 2 || toUTC(rec[rec.length - 1].date) - toUTC(rec[0].date) < 7 * 864e5) return null;
+    const xs = rec.map((w) => (toUTC(w.date) - toUTC(rec[0].date)) / 864e5), ys = rec.map((w) => w.weight);
+    const mx = avgOf(xs), my = avgOf(ys);
+    return { rate: xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0), n: rec.length, from: rec[0].date };
+  }
   function forecast() {
     const ws = weighIns(), today = todayStr();
     const last = ws.length ? ws[ws.length - 1] : { date: S.startWeightDate, weight: S.startWeight };
     let rate = null, basis = "";
-    // pace: least squares over the weigh-ins of the last 5 weeks, otherwise the logged balance of the last 14 days
-    const rec = ws.filter((w) => w.date >= addDays(today, -35));
-    if (rec.length >= 2 && toUTC(rec[rec.length - 1].date) - toUTC(rec[0].date) >= 7 * 864e5) {
-      const xs = rec.map((w) => (toUTC(w.date) - toUTC(rec[0].date)) / 864e5), ys = rec.map((w) => w.weight);
-      const mx = avgOf(xs), my = avgOf(ys);
-      rate = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
-      basis = `${rec.length} Wiegungen seit ${dm(rec[0].date)}`;
-    }
+    // pace: the weight trend of the last 5 weeks, otherwise the logged balance of the last 14 days
+    const tr = weightTrend(today);
+    if (tr) { rate = tr.rate; basis = `${tr.n} Wiegungen seit ${dm(tr.from)}`; }
     const bal = [];
     for (let d = addDays(today, -1); d >= addDays(today, -14); d = addDays(d, -1)) { const doc = days[d]; if (doc && logged(doc)) bal.push(intake(doc) - burn(doc)); }
     const balRate = bal.length >= 3 ? avgOf(bal) / S.kcalPerKg : null;

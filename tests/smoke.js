@@ -620,6 +620,16 @@ const groups = [
   check(JSON.stringify((await pg.evaluate(() => window.__setup)).slice(-1)) === "[[true,false,false]]", "switching the scale off reaches the app");
   await pg.reload(); await pg.waitForTimeout(1500);
   check(JSON.stringify(await pg.evaluate(() => window.__setup)) === "[[true,false,false]]", "after a restart the switches are sent without asking again");
+  // 3.86: an answer from the sync is not undone by the still pending local copy of a newer day (phone steps saved in between)
+  const rq = "2026-11-05T08:00:00.000Z";
+  remoteDocs = { "profile/days/2026-11-05": { date: "2026-11-05", meals: [{ id: "p1", label: "Juit Curry", kcal: 520, protein: 38, reqAt: rq }, { id: "p2", label: "Skyr", kcal: 160, protein: 27, reqAt: rq }], updatedAt: "2026-11-05T09:00:00.000Z" } };
+  await pg.evaluate((rq) => localStorage.setItem("kurs:data/users/local/profile/days/2026-11-05", JSON.stringify({ date: "2026-11-05", phoneSteps: 800, meals: [{ id: "p1", label: "Foto", kcal: 0, protein: 0, pending: true, reqAt: rq, request: "Foto" }, { id: "p2", label: "Skyr", kcal: 160, protein: 27, pending: true, reqAt: "2026-11-05T09:30:00.000Z", request: "Korrektur dieses Eintrags" }], updatedAt: "2026-11-05T10:00:00.000Z" })), rq);
+  await pg.reload(); await pg.waitForTimeout(1500);
+  await openSettings(); await pg.click("#syncNowBtn"); await pg.waitForTimeout(1500);
+  const mg = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-05")));
+  const mp = (id) => mg.meals.find((m) => m.id === id) || {};
+  check(mp("p1").kcal === 520 && !mp("p1").pending && mg.phoneSteps === 800, "the answer wins over the pending copy of the same request");
+  check(mp("p2").pending === true, "a newer correction request is kept over the older answer");
   }],
   ["E-einstellungen", async ({ pg, errors, openSettings, check }) => {
   // settings tab: numbers with defaults (3.59)

@@ -7,7 +7,7 @@
     const photo = pics[0] || null;
     saveDay(curDay, (doc) => {
       doc.meals = doc.meals || [];
-      doc.meals.push({ id: uid(), label: text ? text.slice(0, 200) : "Foto", kcal: 0, protein: 0, pending: true, request: text.slice(0, 600), ...(photo ? { photo } : {}), ...(pics.length > 1 ? { photos: pics } : {}) });
+      doc.meals.push({ id: uid(), label: text ? text.slice(0, 200) : "Foto", kcal: 0, protein: 0, pending: true, reqAt: new Date().toISOString(), request: text.slice(0, 600), ...(photo ? { photo } : {}), ...(pics.length > 1 ? { photos: pics } : {}) });
       if (!doc.dayType) doc.dayType = defaultType(curDay);
     });
     $("mealText").value = "";

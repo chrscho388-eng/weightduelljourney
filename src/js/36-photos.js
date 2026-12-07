@@ -49,7 +49,15 @@
     const keepPhoto = (m) => { const o = olds.get(m.id); return o && !m.photo && !m.photos && (o.photo || o.photos) ? { ...m, ...(o.photo ? { photo: o.photo } : {}), ...(o.photos ? { photos: o.photos } : {}) } : m; };
     // fixed entries switched off on the newer side stay off (else the other side brings them back and the two sync forever)
     const off = new Set([...(nw.fixedOff || []), ...(nw.coffeeOff ? ["coffee"] : [])]);
-    const meals = [...(nw.meals || []).map(keepPhoto), ...(old.meals || []).filter((m) => !have.has(m.id))].filter((m) => !gone.has(m.id) && !off.has(m.id));
+    // a request and its answer: per meal, not per day. The answer to the same request (same reqAt, or both without one) wins over the
+    // still pending copy, even when that copy's day is newer (e.g. phone steps saved before the answer arrived); a newer request wins over an older answer
+    const pick = (m) => {
+      const o = olds.get(m.id);
+      if (!o || !!o.pending === !!m.pending) return m;
+      const p = m.pending ? m : o, a = m.pending ? o : m, same = (p.reqAt || "") === (a.reqAt || ""), newer = (p.reqAt || "") > (a.reqAt || "");
+      return same ? a : newer ? p : a;
+    };
+    const meals = [...(nw.meals || []).map(pick).map(keepPhoto), ...(old.meals || []).filter((m) => !have.has(m.id))].filter((m) => !gone.has(m.id) && !off.has(m.id));
     const out = { ...nw, meals };
     if (removed.length) out.removed = removed; else delete out.removed;
     return out;
