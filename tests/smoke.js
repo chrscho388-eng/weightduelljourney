@@ -620,6 +620,13 @@ const groups = [
   check(JSON.stringify((await pg.evaluate(() => window.__setup)).slice(-1)) === "[[true,false,false]]", "switching the scale off reaches the app");
   await pg.reload(); await pg.waitForTimeout(1500);
   check(JSON.stringify(await pg.evaluate(() => window.__setup)) === "[[true,false,false]]", "after a restart the switches are sent without asking again");
+  // 3.89: a corrected phone step count stays until the phone delivers a new value
+  await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-04", d = JSON.parse(localStorage.getItem(k)); d.phoneSteps = 5000; localStorage.setItem(k, JSON.stringify(d)); });
+  await pg.reload(); await pg.waitForTimeout(1200);
+  await pg.evaluate(() => window.__wpPhoneSteps(JSON.stringify({ "2026-11-04": 4321 }))); await pg.waitForTimeout(300);
+  check((await dayOf()).phoneSteps === 5000, "a corrected phone step count is not overwritten by the same phone value");
+  await pg.evaluate(() => window.__wpPhoneSteps(JSON.stringify({ "2026-11-04": 4400 }))); await pg.waitForTimeout(300);
+  check((await dayOf()).phoneSteps === 4400, "a new phone value is taken over again");
   // 3.86: an answer from the sync is not undone by the still pending local copy of a newer day (phone steps saved in between)
   const rq = "2026-11-05T08:00:00.000Z";
   remoteDocs = { "profile/days/2026-11-05": { date: "2026-11-05", meals: [{ id: "p1", label: "Juit Curry", kcal: 520, protein: 38, reqAt: rq }, { id: "p2", label: "Skyr", kcal: 160, protein: 27, reqAt: rq }], updatedAt: "2026-11-05T09:00:00.000Z" } };
@@ -629,6 +636,20 @@ const groups = [
   const mg = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-05")));
   const mp = (id) => mg.meals.find((m) => m.id === id) || {};
   check(mp("p1").kcal === 520 && !mp("p1").pending && mg.phoneSteps === 800, "the answer wins over the pending copy of the same request");
+  // 3.89: an unchanged file is not downloaded again (ETag, GitHub answers 304)
+  { let ver = 1, g304 = 0, gFull = 0;
+    const etRoute = (r) => {
+      const u = r.request().url(), m = r.request().method();
+      if (u.includes("/photos/")) return r.fallback();
+      if (m === "PUT") { remoteDocs = JSON.parse(Buffer.from(JSON.parse(r.request().postData()).content, "base64").toString("utf8")).docs; ver++; return r.fulfill({ status: 200, body: "{}" }); }
+      const et = '"e' + ver + '"';
+      if (r.request().headers()["if-none-match"] === et) { g304++; return r.fulfill({ status: 304, headers: { etag: et, "access-control-expose-headers": "ETag" }, body: "" }); }
+      gFull++; return r.fulfill({ status: 200, contentType: "application/json", headers: { etag: et, "access-control-expose-headers": "ETag" }, body: JSON.stringify(remoteFile(remoteDocs)) });
+    };
+    await pg.route("https://api.github.com/repos/a/b/contents/**", etRoute);
+    for (let i = 0; i < 4; i++) { await openSettings(); await pg.click("#syncNowBtn"); await pg.waitForTimeout(1200); }
+    check(gFull >= 1 && g304 >= 1 && /Synchronisiert/.test(await pg.textContent("#syncStatus")), "an unchanged sync file is answered with 304 and not downloaded again (" + gFull + "/" + g304 + ")");
+    await pg.unroute("https://api.github.com/repos/a/b/contents/**", etRoute); }
   check(mp("p2").pending === true, "a newer correction request is kept over the older answer");
   // 3.87: a later correction on the server (meal stamp "at", field stamps "fAt") wins although the app saved its day later
   remoteDocs = { "profile/days/2026-11-06": { date: "2026-11-06", weight: 88.1, fAt: { weight: "2026-11-06T11:00:00.000Z" }, meals: [{ id: "q1", label: "2 Desperados", kcal: 440, protein: 2, at: "2026-11-06T11:00:00.000Z" }, { id: "q2", label: "Mac and Chicken", kcal: 838, protein: 45, at: "2026-11-06T08:00:00.000Z" }], updatedAt: "2026-11-06T11:00:00.000Z" } };
@@ -770,7 +791,7 @@ const groups = [
     const pg = await b.newPage({ viewport: { width: 390, height: 844 } });
     const errors = [];
     const gcheck = (ok, msg) => check(ok, "[" + name.split("-")[0] + "] " + msg);
-    const openSettings = async () => { await pg.click("nav.tabs a[data-tab=einstellungen]"); await pg.evaluate(() => document.querySelectorAll("#view-einstellungen details").forEach((d) => { d.open = true; })); };
+    const openSettings = async () => { await pg.click("nav.tabs a[data-tab=einstellungen]"); await pg.waitForSelector("#view-einstellungen", { state: "visible", timeout: 3000 }); await pg.evaluate(() => document.querySelectorAll("#view-einstellungen details").forEach((d) => { d.open = true; })); };
     pg.on("pageerror", (e) => errors.push(e.message));
     pg.on("console", (m) => { if (m.type() === "error" && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) errors.push(m.text()); });
     await pg.route("https://api.github.com/**", (r) => r.fulfill({ status: 404, body: "{}" }));

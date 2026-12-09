@@ -3,6 +3,8 @@
   let syncTimer = null, syncing = false, syncAgain = false;
   const syncCfg = () => { const r = lsGet(LS + "syncRepo"), t = lsGet(LS + "syncToken"); return r && t ? { repo: r, token: t } : null; };
   let writeSeq = 0, retryT = null, retryN = 0, syncWarn = "";
+  // last seen remote file: with its ETag GitHub answers 304 (nothing sent) when nobody changed it since
+  let remoteCache = null;
   function onLocalWrite() { if (!STANDALONE || !syncCfg() || applyingRemote) return; writeSeq++; if (!lsGet(LS + "dirtyAt")) lsSet(LS + "dirtyAt", new Date().toISOString()); clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 800); }
   // visible warning: entries not yet on GitHub (more than 20 s) or entries the sync removed
   function updateUnsynced() {
@@ -19,10 +21,10 @@
     try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(LS + USER_ROOT)) out[k.slice((LS + USER_ROOT).length)] = JSON.parse(localStorage.getItem(k)); } } catch (e) {}
     return out;
   }
-  async function gh(cfg, method, body, raw, file) {
+  async function gh(cfg, method, body, raw, file, hdr) {
     return fetch(`https://api.github.com/repos/${cfg.repo}/contents/${file || SYNC_FILE}`, {
       method, cache: "no-store",
-      headers: { Authorization: "Bearer " + cfg.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
+      headers: { Authorization: "Bearer " + cfg.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(hdr || {}), ...(body ? { "Content-Type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {})
     });
   }
@@ -56,15 +58,18 @@
     const say = (t, err) => { setStatus("syncStatus", t, err); if (manual === true) hdrMsg(t, err); };
     syncing = true; say("Synchronisiere …"); const seq0 = writeSeq;
     try {
+      let done = false;
       for (let attempt = 0; attempt < 2; attempt++) {
         let sha = null, remote = {};
-        const r = await gh(cfg, "GET");
+        const rc = remoteCache, r = await gh(cfg, "GET", null, false, null, rc && rc.etag ? { "If-None-Match": rc.etag } : null);
         if (r.status === 401 || r.status === 403) throw "Zugangsschlüssel abgelehnt. Prüfe Schlüssel und Repo-Rechte (Contents: Lesen und Schreiben).";
-        if (r.ok) {
+        if (r.status === 304 && rc) { sha = rc.sha; remote = rc.docs; }
+        else if (r.ok) {
           const j = await r.json(); sha = j.sha;
           let text = j.content ? b64dec(j.content) : "";
           if (!text) { const rr = await gh(cfg, "GET", null, true); text = rr.ok ? await rr.text() : ""; }
-          if (text) { const parsed = JSON.parse(text); remote = parsed && parsed.docs || {}; }
+          if (text) { let parsed; try { parsed = JSON.parse(text); } catch (e) { throw "Die Datei " + SYNC_FILE + " auf GitHub ist beschädigt (kein gültiges JSON)."; } remote = parsed && parsed.docs || {}; }
+          const et = r.headers.get("ETag"); remoteCache = et ? { etag: et, sha, docs: remote } : null;
         } else if (r.status !== 404) throw "GitHub antwortet nicht wie erwartet (" + r.status + ").";
         const local = localDocs(), merged = {};
         let localChanged = false, remoteChanged = false;
@@ -77,8 +82,8 @@
           if (!same(a)) localChanged = true;
           if (!same(b)) remoteChanged = true;
         });
-        const dropped = [];
-        Object.entries(merged).forEach(([k, v]) => { if (k.startsWith("profile/days/") && local[k]) { const ids = new Set((v.meals || []).map((m) => m.id)); (local[k].meals || []).forEach((m) => { if (!ids.has(m.id)) dropped.push(k.slice(-10) + " " + String(m.label).slice(0, 40)); }); } });
+        const dropped = []; // entries gone by the merge; wanted deletions (removed, fixedOff) are no warning
+        Object.entries(merged).forEach(([k, v]) => { if (k.startsWith("profile/days/") && local[k]) { const ids = new Set([...(v.meals || []).map((m) => m.id), ...(v.removed || []), ...(v.fixedOff || []), ...(v.coffeeOff ? ["coffee"] : [])]); (local[k].meals || []).forEach((m) => { if (!ids.has(m.id)) dropped.push(k.slice(-10) + " " + String(m.label).slice(0, 40)); }); } });
         if (dropped.length) { journal("drop", { items: dropped.slice(0, 10) }); syncWarn = "Abgleich hat " + dropped.length + " Eintrag/Einträge entfernt: " + dropped.slice(0, 3).join("; "); } else syncWarn = "";
         if (localChanged) {
           Object.keys(merged).forEach((k) => { if (k.startsWith("profile/days/") && local[k] && JSON.stringify(merged[k]) !== JSON.stringify(local[k])) backupDoc(k, local[k]); });
@@ -91,14 +96,16 @@
         if (remoteChanged || !sha) {
           const body = { message: "Weightplan-Sync " + new Date().toISOString(), content: b64enc(JSON.stringify({ app: "weightplan", updatedAt: new Date().toISOString(), docs: merged })), ...(sha ? { sha } : {}) };
           const w = await gh(cfg, "PUT", body);
+          remoteCache = null; // new file on GitHub: fetch it whole next time
           if (w.status === 409 || w.status === 422) continue; // someone else wrote in between: merge again
           if (!w.ok) throw "Hochladen fehlgeschlagen (" + w.status + ").";
         }
         lsSet(LS + "syncLast", new Date().toISOString());
-        if (writeSeq === seq0) { try { localStorage.removeItem(LS + "dirtyAt"); } catch (e) {} } retryN = 0; updateUnsynced();
+        if (writeSeq === seq0) { try { localStorage.removeItem(LS + "dirtyAt"); } catch (e) {} } retryN = 0; clearTimeout(retryT); updateUnsynced();
         say("Synchronisiert um " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + ".");
-        break;
+        done = true; break;
       }
+      if (!done) throw "Gleichzeitige Änderungen auf GitHub. Neuer Versuch folgt.";
     } catch (e) {
       say(typeof e === "string" ? e : "Keine Verbindung zu GitHub. Deine Einträge sind lokal gespeichert und werden später übertragen.", true);
       clearTimeout(retryT); retryN = Math.min(retryN + 1, 5); retryT = setTimeout(syncNow, Math.min(300000, 10000 * 2 ** (retryN - 1))); updateUnsynced();

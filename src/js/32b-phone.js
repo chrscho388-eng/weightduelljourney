@@ -31,14 +31,21 @@
     save(first);
   }
   // writes what the phone delivered into the days; only changes are written, so calling it on every render is cheap
+  // phone values already taken over per day: a later correction of phoneSteps (e.g. by Claude) stays until the phone delivers a new value
+  let phoneAp = null;
   function phoneApply() {
     if (!daysLoaded || !base || !phoneApi()) return;
     const c = phoneCfg() || {}, today = todayStr();
+    if (!phoneAp) { try { phoneAp = JSON.parse(lsGet(LS + "phoneApplied") || "{}") || {}; } catch (e) { phoneAp = {}; } }
+    let apCh = false;
     if (phoneData && c.steps !== false) for (const [date, n] of Object.entries(phoneData)) {
       const v = Math.max(0, Math.round(Number(n) || 0)), d = days[date];
-      if (!v || date > today || (d && Number(d.phoneSteps) === v)) continue;
+      if (!v || date > today || phoneAp[date] === v) continue;
+      phoneAp[date] = v; apCh = true;
+      if (d && Number(d.phoneSteps) === v) continue;
       saveDay(date, (dd) => { dd.phoneSteps = v; if (!dd.dayType) dd.dayType = defaultType(date); });
     }
+    if (apCh) { const ks = Object.keys(phoneAp).sort().slice(-60); phoneAp = Object.fromEntries(ks.map((k) => [k, phoneAp[k]])); lsSet(LS + "phoneApplied", JSON.stringify(phoneAp)); }
     // weighings fill only days from switching it on, and only the first time the scale value shows up (a deleted weight stays deleted)
     if (scaleData && c.scale !== false) for (const [date, r] of Object.entries(scaleData)) {
       const kg = Math.round(Number(r && r.kg) * 100) / 100, at = String((r && r.at) || ""), d = days[date];
