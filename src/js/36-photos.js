@@ -44,19 +44,20 @@
   // field. Before, the whole day decided, and the app saves its day all the time (phone steps), so its old values kept winning.
   const DAY_META = new Set(["meals", "removed", "fAt", "updatedAt", "date"]);
   const sameJ = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-  // stamps what changed from prev to doc and still has prev's stamp (a value taken over from the other side keeps its own stamp)
+  // stamps what changed from prev to doc unless it already carries a newer stamp (a value taken over from the other side keeps its own);
+  // a changed meal that lost its stamp (e.g. a fixed entry built anew) is stamped too, else the old version comes back with every sync
   function stampDay(prev, doc, t) {
     prev = prev || {};
     const pm = new Map((prev.meals || []).map((m) => [m.id, m]));
     (doc.meals || []).forEach((m) => {
       const o = pm.get(m.id);
-      if (!o || ((m.at || "") === (o.at || "") && !sameJ({ ...m, at: 0 }, { ...o, at: 0 }))) m.at = t;
+      if (!o || ((m.at || "") <= (o.at || "") && !sameJ({ ...m, at: 0 }, { ...o, at: 0 }))) m.at = t;
     });
     const fAt = { ...(prev.fAt || {}), ...(doc.fAt || {}) };
     let ch = false;
     new Set([...Object.keys(prev), ...Object.keys(doc)]).forEach((k) => {
       if (DAY_META.has(k) || sameJ(prev[k], doc[k])) return;
-      if ((doc.fAt || {})[k] && (doc.fAt || {})[k] !== (prev.fAt || {})[k]) return;
+      if (((doc.fAt || {})[k] || "") > ((prev.fAt || {})[k] || "")) return;
       fAt[k] = t; ch = true;
     });
     if (ch || Object.keys(fAt).length) doc.fAt = fAt;

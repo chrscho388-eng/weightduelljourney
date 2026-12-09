@@ -4,6 +4,8 @@
     const prev = dayDoc(date), had = new Set((prev.meals || []).map((m) => m.id));
     const doc = JSON.parse(JSON.stringify(prev));
     mutate(doc);
+    // nothing changed: do not save (a new updatedAt alone would start a sync, and a caller running on every render a loop)
+    if (sameJ({ ...doc, updatedAt: 0, date: 0 }, { ...prev, updatedAt: 0, date: 0 })) return;
     doc.date = date;
     doc.updatedAt = new Date().toISOString();
     stampDay(prev, doc, doc.updatedAt);

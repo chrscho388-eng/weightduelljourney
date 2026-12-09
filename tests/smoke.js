@@ -615,7 +615,7 @@ const groups = [
   check(!(await dayOf()).weight, "a deleted weight does not come back from the scale");
   await openSettings();
   await pg.evaluate(() => { window.__wpHcInfo("Verbunden, letzte Wiegung 2026-11-04 06:50: 88.7 kg."); window.__wpPhoneInfo("Aktiv, heute bisher 4321 Schritte vom Handy."); });
-  check(await pg.isVisible("#phoneBox") && /Health Connect: Verbunden/.test(await pg.textContent("#phScaleInfo")) && /4321/.test(await pg.textContent("#phStepsInfo")), "settings show the phone and Health Connect state");
+  check(await pg.isVisible("#phoneBox") && /Health Connect: Verbunden/.test(await pg.textContent("#phScaleInfo")) && /4321/.test(await pg.textContent("#phStepsInfo")), "settings show the phone and Health Connect state (" + JSON.stringify([await pg.isVisible("#phoneBox"), await pg.textContent("#phScaleInfo"), await pg.textContent("#phStepsInfo")]) + ")");
   await pg.uncheck("#phScaleOn"); await pg.waitForTimeout(100);
   check(JSON.stringify((await pg.evaluate(() => window.__setup)).slice(-1)) === "[[true,false,false]]", "switching the scale off reaches the app");
   await pg.reload(); await pg.waitForTimeout(1500);
@@ -642,6 +642,23 @@ const groups = [
   await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
   await pg.fill("#steps_9", "2000"); await pg.dispatchEvent("#steps_9", "change"); await pg.waitForTimeout(200);
   const own = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-04")));
+  // 3.88: a fixed entry changed through a request ("2 Portionen") stays, and no sync loop between the app and the server
+  {
+    const k4 = "kurs:data/users/local/profile/days/2026-11-04";
+    const d4 = JSON.parse(await pg.evaluate((k) => localStorage.getItem(k), k4));
+    d4.meals = d4.meals.filter((m) => m.id !== "coffee"); d4.fixedOff = [];
+    d4.meals.unshift({ id: "coffee", label: "Cappuccino (2 Portionen)", kcal: 190, protein: 10, reqAt: "2026-11-04T08:00:00.000Z", at: "2026-11-04T09:00:00.000Z", auto: true });
+    d4.updatedAt = "2026-11-04T09:00:00.000Z";
+    remoteDocs = { "profile/days/2026-11-04": d4 };
+    await pg.evaluate(([k, v]) => localStorage.setItem(k, v), [k4, JSON.stringify(d4)]);
+    let puts = 0; await pg.route("https://api.github.com/repos/a/b/contents/**", (r) => { if (r.request().method() === "PUT" && !r.request().url().includes("/photos/")) puts++; return r.fallback(); });
+    await pg.reload(); await pg.waitForTimeout(1500);
+    await openSettings(); await pg.click("#syncNowBtn"); await pg.waitForTimeout(4000);
+    const p0 = puts; await pg.waitForTimeout(8000);
+    const c4 = JSON.parse(await pg.evaluate((k) => localStorage.getItem(k), k4)).meals.find((m) => m.id === "coffee");
+    check(c4 && c4.kcal === 190 && c4.label === "Cappuccino (2 Portionen)", "a corrected fixed entry is not reset to the standard");
+    check(puts === p0, "no sync loop after the correction (" + p0 + " uploads, then " + (puts - p0) + " more in 8 s)");
+  }
   check(own.fAt && own.fAt.steps === own.updatedAt && own.fAt.inclineSteps === own.updatedAt, "own changes get a stamp per field (" + JSON.stringify(own.fAt) + ")");
   }],
   ["E-einstellungen", async ({ pg, errors, openSettings, check }) => {

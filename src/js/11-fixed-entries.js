@@ -30,11 +30,13 @@
     if (!cfg || !base || !daysLoaded || date < (cfg.since || "9999") || date > todayStr()) return;
     const d = days[date] || {}, off = new Set([...(d.fixedOff || []), ...(d.coffeeOff ? ["coffee"] : [])]);
     const want = ((cfg.byType || {})[d.dayType || defaultType(date)] || []).map(fixedMealOf).filter((m) => !off.has(m.id));
-    const cur = (d.meals || []).filter(isFx);
-    if (cur.length === want.length && want.every((w) => cur.some((c) => c.id === w.id && c.kcal === w.kcal && c.protein === w.protein && c.label === w.label))) return;
+    // a fixed entry that was changed by hand or through a request (e.g. "2 Portionen") stays as it is
+    const cur = (d.meals || []).filter(isFx), own = (c) => !!(c.edited || c.reqAt || c.pending);
+    if (cur.length === want.length && want.every((w) => cur.some((c) => c.id === w.id && (own(c) || (c.kcal === w.kcal && c.protein === w.protein && c.label === w.label))))) return;
     saveDay(date, (doc) => {
+      const keep = new Map((doc.meals || []).filter((m) => isFx(m) && own(m)).map((m) => [m.id, m]));
       doc.meals = (doc.meals || []).filter((m) => !isFx(m));
-      doc.meals.unshift(...want);
+      doc.meals.unshift(...want.map((w) => keep.get(w.id) || w));
       if (!doc.dayType) doc.dayType = defaultType(date);
     });
   }

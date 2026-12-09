@@ -56,7 +56,7 @@
       const label = String(e.label).trim() || e.orig.label, id = e.id, day = e.day;
       const parts = e.parts.length ? e.parts.filter((pt) => !pt.gone).map((pt) => ({ name: pt.name, grams: Math.round(Number(pt.grams) || 0), kcal: pt.kcal, protein: pt.protein })) : null;
       medit = null;
-      saveDay(day, (doc) => { doc.meals = (doc.meals || []).map((x) => x.id === id ? { ...x, label: label.slice(0, 300), kcal: Math.round(Number(e.kcal) || 0), protein: Math.round(Number(e.protein) || 0), ...(parts ? { parts } : {}), ...rescaledInfo(e.base, Math.round(Number(e.kcal) || 0)) } : x); });
+      saveDay(day, (doc) => { doc.meals = (doc.meals || []).map((x) => x.id === id ? { ...x, edited: true, label: label.slice(0, 300), kcal: Math.round(Number(e.kcal) || 0), protein: Math.round(Number(e.protein) || 0), ...(parts ? { parts } : {}), ...rescaledInfo(e.base, Math.round(Number(e.kcal) || 0)) } : x); });
     };
     const ask = box.querySelector('[data-ma="ask"]');
     if (ask) ask.onclick = async () => {
@@ -107,7 +107,7 @@
     if (!label) label = "Eigener Eintrag"; // values only: the name can be changed later
     if (editingId) {
       const id = editingId;
-      saveDay(curDay, (doc) => { doc.meals = doc.meals.map((m) => m.id === id ? { ...m, label, kcal: Math.round(kcal), protein: Math.round(prot), ...rescaledInfo(m, Math.round(kcal)) } : m); });
+      saveDay(curDay, (doc) => { doc.meals = doc.meals.map((m) => m.id === id ? { ...m, edited: true, label, kcal: Math.round(kcal), protein: Math.round(prot), ...rescaledInfo(m, Math.round(kcal)) } : m); });
     } else addMeals([{ label, kcal, protein: prot, ...(planFill ? { fromPlan: planFill } : {}) }]);
     setStatus("estStatus", ""); endEdit();
   };
