@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # playwright 1.48 cannot install its system packages on newer images
     steps:
       - uses: actions/checkout@v4
 
