@@ -1,5 +1,7 @@
   // ---- dates (all YYYY-MM-DD, Berlin calendar) ----
-  const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  // one formatter for all calls: building an Intl formatter is slow, and todayStr runs thousands of times per render
+  const TODAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" });
+  const todayStr = () => TODAY_FMT.format(new Date());
   const toUTC = (s) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
   const fromUTC = (t) => new Date(t).toISOString().slice(0, 10);
   const addDays = (s, n) => fromUTC(toUTC(s) + n * 86400000);
