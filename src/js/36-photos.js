@@ -39,26 +39,60 @@
     } catch (e) {}
   }
   // two versions of one day: meals are merged one by one, deletions travel along in "removed"
+  // ---- change stamps: every meal carries "at", every other field of a day its own time in "fAt" ----
+  // Whoever changes a value (app, Claude's answers, the review thread) gives it a new stamp; the merge then decides per meal and per
+  // field. Before, the whole day decided, and the app saves its day all the time (phone steps), so its old values kept winning.
+  const DAY_META = new Set(["meals", "removed", "fAt", "updatedAt", "date"]);
+  const sameJ = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  // stamps what changed from prev to doc and still has prev's stamp (a value taken over from the other side keeps its own stamp)
+  function stampDay(prev, doc, t) {
+    prev = prev || {};
+    const pm = new Map((prev.meals || []).map((m) => [m.id, m]));
+    (doc.meals || []).forEach((m) => {
+      const o = pm.get(m.id);
+      if (!o || ((m.at || "") === (o.at || "") && !sameJ({ ...m, at: 0 }, { ...o, at: 0 }))) m.at = t;
+    });
+    const fAt = { ...(prev.fAt || {}), ...(doc.fAt || {}) };
+    let ch = false;
+    new Set([...Object.keys(prev), ...Object.keys(doc)]).forEach((k) => {
+      if (DAY_META.has(k) || sameJ(prev[k], doc[k])) return;
+      if ((doc.fAt || {})[k] && (doc.fAt || {})[k] !== (prev.fAt || {})[k]) return;
+      fAt[k] = t; ch = true;
+    });
+    if (ch || Object.keys(fAt).length) doc.fAt = fAt;
+    return doc;
+  }
   function mergeDay(a, b) {
     if (!a || !b) return a || b;
     const [nw, old] = (b.updatedAt || "") > (a.updatedAt || "") ? [b, a] : [a, b];
+    // fields: the side with the newer stamp wins (also when it deleted the field); without stamps the newer day as before
+    const fn = nw.fAt || {}, fo = old.fAt || {}, fields = {}, fAt = {};
+    new Set([...Object.keys(nw), ...Object.keys(old)]).forEach((k) => {
+      if (DAY_META.has(k)) return;
+      const src = (fo[k] || "") > (fn[k] || "") ? old : nw;
+      if (k in src) fields[k] = src[k];
+      const s = (fo[k] || "") > (fn[k] || "") ? fo[k] : fn[k]; if (s) fAt[k] = s;
+    });
+    Object.keys(fo).forEach((k) => { if (!fAt[k] && fo[k]) fAt[k] = fo[k]; });
     const removed = [...new Set([...(old.removed || []), ...(nw.removed || [])])].slice(-100);
     const gone = new Set(removed), have = new Set((nw.meals || []).map((m) => m.id));
     const olds = new Map((old.meals || []).map((m) => [m.id, m]));
     // a side without the photo (e.g. shortened) never deletes the other side's photo
     const keepPhoto = (m) => { const o = olds.get(m.id); return o && !m.photo && !m.photos && (o.photo || o.photos) ? { ...m, ...(o.photo ? { photo: o.photo } : {}), ...(o.photos ? { photos: o.photos } : {}) } : m; };
     // fixed entries switched off on the newer side stay off (else the other side brings them back and the two sync forever)
-    const off = new Set([...(nw.fixedOff || []), ...(nw.coffeeOff ? ["coffee"] : [])]);
+    const off = new Set([...(fields.fixedOff || []), ...(fields.coffeeOff ? ["coffee"] : [])]);
     // a request and its answer: per meal, not per day. The answer to the same request (same reqAt, or both without one) wins over the
     // still pending copy, even when that copy's day is newer (e.g. phone steps saved before the answer arrived); a newer request wins over an older answer
     const pick = (m) => {
       const o = olds.get(m.id);
+      if (o && (o.at || "") !== (m.at || "")) return (o.at || "") > (m.at || "") ? o : m; // the later change of this meal
       if (!o || !!o.pending === !!m.pending) return m;
       const p = m.pending ? m : o, a = m.pending ? o : m, same = (p.reqAt || "") === (a.reqAt || ""), newer = (p.reqAt || "") > (a.reqAt || "");
       return same ? a : newer ? p : a;
     };
     const meals = [...(nw.meals || []).map(pick).map(keepPhoto), ...(old.meals || []).filter((m) => !have.has(m.id))].filter((m) => !gone.has(m.id) && !off.has(m.id));
-    const out = { ...nw, meals };
+    const out = { ...fields, meals, ...(nw.date ? { date: nw.date } : {}), updatedAt: nw.updatedAt };
+    if (Object.keys(fAt).length) out.fAt = fAt;
     if (removed.length) out.removed = removed; else delete out.removed;
     return out;
   }

@@ -1,11 +1,12 @@
   // ---- writes: one at a time per doc ----
   const chains = {};
   function saveDay(date, mutate) {
-    const had = new Set((dayDoc(date).meals || []).map((m) => m.id));
-    const doc = JSON.parse(JSON.stringify(dayDoc(date)));
+    const prev = dayDoc(date), had = new Set((prev.meals || []).map((m) => m.id));
+    const doc = JSON.parse(JSON.stringify(prev));
     mutate(doc);
     doc.date = date;
     doc.updatedAt = new Date().toISOString();
+    stampDay(prev, doc, doc.updatedAt);
     (doc.meals || []).filter((m) => !had.has(m.id)).forEach((m) => journal("add", { date, id: m.id, label: String(m.label).slice(0, 120), kcal: m.kcal, protein: m.protein }));
     days[date] = doc;
     renderAll();

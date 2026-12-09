@@ -630,6 +630,19 @@ const groups = [
   const mp = (id) => mg.meals.find((m) => m.id === id) || {};
   check(mp("p1").kcal === 520 && !mp("p1").pending && mg.phoneSteps === 800, "the answer wins over the pending copy of the same request");
   check(mp("p2").pending === true, "a newer correction request is kept over the older answer");
+  // 3.87: a later correction on the server (meal stamp "at", field stamps "fAt") wins although the app saved its day later
+  remoteDocs = { "profile/days/2026-11-06": { date: "2026-11-06", weight: 88.1, fAt: { weight: "2026-11-06T11:00:00.000Z" }, meals: [{ id: "q1", label: "2 Desperados", kcal: 440, protein: 2, at: "2026-11-06T11:00:00.000Z" }, { id: "q2", label: "Mac and Chicken", kcal: 838, protein: 45, at: "2026-11-06T08:00:00.000Z" }], updatedAt: "2026-11-06T11:00:00.000Z" } };
+  await pg.evaluate(() => localStorage.setItem("kurs:data/users/local/profile/days/2026-11-06", JSON.stringify({ date: "2026-11-06", weight: 88.4, phoneSteps: 900, fAt: { weight: "2026-11-06T07:00:00.000Z", phoneSteps: "2026-11-06T12:00:00.000Z" }, meals: [{ id: "q1", label: "2 Desperados", kcal: 330, protein: 2, at: "2026-11-06T08:00:00.000Z" }, { id: "q2", label: "Mac and Chicken", kcal: 838, protein: 50, at: "2026-11-06T12:00:00.000Z" }], updatedAt: "2026-11-06T12:00:00.000Z" })));
+  await pg.reload(); await pg.waitForTimeout(1500);
+  await openSettings(); await pg.click("#syncNowBtn"); await pg.waitForTimeout(1500);
+  const st = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-06")));
+  const sm = (id) => st.meals.find((m) => m.id === id) || {};
+  check(sm("q1").kcal === 440 && sm("q2").protein === 50 && st.weight === 88.1 && st.phoneSteps === 900, "per meal and per field the later change wins (" + JSON.stringify([sm("q1").kcal, sm("q2").protein, st.weight, st.phoneSteps]) + ")");
+  check(putJson.docs["profile/days/2026-11-06"] && putJson.docs["profile/days/2026-11-06"].meals.find((m) => m.id === "q1").kcal === 440, "the merged day goes back to the server with the correction");
+  await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+  await pg.fill("#steps_9", "2000"); await pg.dispatchEvent("#steps_9", "change"); await pg.waitForTimeout(200);
+  const own = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-04")));
+  check(own.fAt && own.fAt.steps === own.updatedAt && own.fAt.inclineSteps === own.updatedAt, "own changes get a stamp per field (" + JSON.stringify(own.fAt) + ")");
   }],
   ["E-einstellungen", async ({ pg, errors, openSettings, check }) => {
   // settings tab: numbers with defaults (3.59)
