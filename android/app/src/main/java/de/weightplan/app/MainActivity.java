@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
      * Version of the native shell (Java code, bridge, manifest). Raise it whenever something here changes:
      * releases with a higher number need a real APK install; all others only swap the page (no installer).
      */
-    static final int NATIVE = 7;
+    static final int NATIVE = 8;
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
@@ -362,6 +362,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String phoneSteps() {
             return PhoneSteps.days(MainActivity.this);
+        }
+
+        /** The last step readings as JSON (time, day, steps added, trigger). */
+        @JavascriptInterface
+        public String phoneLog() {
+            return PhoneSteps.log(MainActivity.this);
         }
 
         /** Reads steps and weighings again; results come through __wpPhoneSteps, __wpScale and the info callbacks. */

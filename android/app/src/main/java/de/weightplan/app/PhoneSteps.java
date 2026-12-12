@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
@@ -62,14 +63,25 @@ final class PhoneSteps {
         if (!allowed(ctx)) return "Berechtigung „Körperliche Aktivität“ fehlt: Schalter aus- und wieder einschalten oder in den Android-Einstellungen der App erlauben.";
         try {
             long n = new JSONObject(days(ctx)).optLong(ReminderReceiver.today(), 0);
-            return "Aktiv, heute bisher " + n + " Schritte vom Handy.";
+            AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            boolean exact = Build.VERSION.SDK_INT < 31 || (am != null && am.canScheduleExactAlarms());
+            return "Aktiv, heute bisher " + n + " Schritte vom Handy." + (exact ? "" : " Exakte Wecker sind nicht erlaubt: die Ablesungen am Abend können sich verschieben.");
         } catch (Exception e) {
             return "Aktiv.";
         }
     }
 
-    /** Reads the counter once (or gives up after 8 s) and then runs done on the main thread. */
+    /** The last readings, newest last: [{"t":"2026-12-12 10:51","day":"2026-12-12","n":1654,"src":"app"}]. */
+    static String log(Context ctx) {
+        return prefs(ctx).getString("log", "[]");
+    }
+
+    /** Reads the counter once (or gives up after 8 s) and then runs done on the main thread; src names the trigger for the log. */
     static void read(Context ctx, String date, Runnable done) {
+        read(ctx, date, date == null ? "app" : "abend", done);
+    }
+
+    static void read(Context ctx, String date, String src, Runnable done) {
         final Context app = ctx.getApplicationContext();
         final Handler h = new Handler(Looper.getMainLooper());
         final SensorManager sm = (SensorManager) app.getSystemService(Context.SENSOR_SERVICE);
@@ -82,7 +94,7 @@ final class PhoneSteps {
                 if (fin[0]) return;
                 fin[0] = true;
                 sm.unregisterListener(this);
-                record(app, (long) e.values[0], date);
+                record(app, (long) e.values[0], date, src);
                 done.run();
             }
 
@@ -100,7 +112,7 @@ final class PhoneSteps {
         h.postDelayed(() -> { if (!fin[0]) { fin[0] = true; sm.unregisterListener(l); done.run(); } }, 8000);
     }
 
-    private static synchronized void record(Context ctx, long counter, String date) {
+    private static synchronized void record(Context ctx, long counter, String date, String src) {
         SharedPreferences p = prefs(ctx);
         long last = p.getLong("last", -1);
         long boot = System.currentTimeMillis() - SystemClock.elapsedRealtime();
@@ -119,7 +131,12 @@ final class PhoneSteps {
             c.add(Calendar.DAY_OF_YEAR, -60);
             String min = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(c.getTime());
             for (Iterator<String> it = days.keys(); it.hasNext(); ) if (it.next().compareTo(min) < 0) it.remove();
-            p.edit().putLong("last", counter).putLong("boot", boot).putString("days", days.toString()).apply();
+            JSONArray log = new JSONArray(log(ctx));
+            log.put(new JSONObject().put("t", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Calendar.getInstance().getTime()))
+                    .put("day", d).put("n", delta).put("src", src + (restarted && last >= 0 ? ", nach Neustart" : "")));
+            JSONArray keep = new JSONArray();
+            for (int k = Math.max(0, log.length() - 40); k < log.length(); k++) keep.put(log.get(k));
+            p.edit().putLong("last", counter).putLong("boot", boot).putString("days", days.toString()).putString("log", keep.toString()).apply();
         } catch (Exception ignored) {
         }
     }
@@ -131,7 +148,10 @@ final class PhoneSteps {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(c.getTime());
     }
 
-    /** Plans the reading shortly before midnight (or cancels it when the feature is off). */
+    // evening readings: if one is skipped, the next one still closes the day (00:05 counts for the day before, see alarmDate)
+    private static final int[][] TIMES = {{22, 0}, {23, 0}, {23, 55}, {0, 5}};
+
+    /** Plans the next evening reading as an exact alarm (or cancels it when the feature is off). */
     static void schedule(Context ctx) {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
@@ -139,12 +159,18 @@ final class PhoneSteps {
         PendingIntent pi = PendingIntent.getBroadcast(ctx, 20, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.cancel(pi);
         if (!on(ctx)) return;
-        Calendar at = Calendar.getInstance();
-        at.set(Calendar.HOUR_OF_DAY, 23);
-        at.set(Calendar.MINUTE, 52);
-        at.set(Calendar.SECOND, 0);
-        at.set(Calendar.MILLISECOND, 0);
-        if (at.getTimeInMillis() <= System.currentTimeMillis() + 1000) at.add(Calendar.DAY_OF_YEAR, 1);
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTimeInMillis(), pi);
+        long now = System.currentTimeMillis(), best = Long.MAX_VALUE;
+        for (int[] hm : TIMES) {
+            Calendar at = Calendar.getInstance();
+            at.set(Calendar.HOUR_OF_DAY, hm[0]);
+            at.set(Calendar.MINUTE, hm[1]);
+            at.set(Calendar.SECOND, 0);
+            at.set(Calendar.MILLISECOND, 0);
+            if (at.getTimeInMillis() <= now + 1000) at.add(Calendar.DAY_OF_YEAR, 1);
+            best = Math.min(best, at.getTimeInMillis());
+        }
+        // an exact alarm also fires in Doze; without the permission Android may move it by hours (12.12.: 23:52 never came)
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, best, pi);
     }
 }

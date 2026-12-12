@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- phone steps: the step counter needs "physical activity" -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- exact evening step readings; the app is installed from GitHub, not the Play Store -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- scale weight through Health Connect -->
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
 

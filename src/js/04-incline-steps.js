@@ -4,10 +4,12 @@
   const restIncline = () => Math.max(0, ...inclineList()); // the steps still missing to the goal are planned at the highest incline
   // phoneSteps (real app: the phone's step counter) count as flat steps on top of the typed ones ("ohne Handy")
   function stepsMap(d) {
-    const m = stepsRaw(d), p = Math.round(Number(d && d.phoneSteps) || 0);
+    const m = stepsRaw(d), p = phoneStepsOf(d);
     if (p > 0) m[0] = (m[0] || 0) + p;
     return m;
   }
+  // phoneAdj: a hand correction of the phone value as an offset, so the steps the phone adds later in the day still count
+  const phoneStepsOf = (d) => Math.max(0, Math.round((Number(d && d.phoneSteps) || 0) + (Number(d && d.phoneAdj) || 0)));
   function stepsRaw(d) {
     const m = {};
     const f = Number(d && d.flatSteps) || 0, i = Number(d && d.inclineSteps) || 0, ip = Number(S.inclinePct) || 0;

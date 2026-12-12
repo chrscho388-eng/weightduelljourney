@@ -39,7 +39,8 @@ public class ReminderReceiver extends BroadcastReceiver {
             // the day's last step reading, or the first one after a restart (the counter starts at 0 again)
             final PendingResult pr = goAsync();
             String date = PhoneSteps.ACTION.equals(action) ? PhoneSteps.alarmDate() : null;
-            PhoneSteps.read(ctx, date, () -> { PhoneSteps.schedule(ctx); pr.finish(); });
+            String src = PhoneSteps.ACTION.equals(action) ? "abend" : "neustart/update";
+            PhoneSteps.read(ctx, date, src, () -> { PhoneSteps.schedule(ctx); pr.finish(); });
         } else {
             PhoneSteps.schedule(ctx);
         }

@@ -8,7 +8,14 @@
   let phoneData = null, scaleData = null;
   window.__wpPhoneSteps = (j) => { try { phoneData = JSON.parse(j) || {}; } catch (e) { return; } phoneApply(); };
   window.__wpScale = (j) => { try { scaleData = JSON.parse(j) || {}; } catch (e) { return; } phoneApply(); };
-  window.__wpPhoneInfo = (t) => { $("phStepsInfo").textContent = String(t || ""); };
+  window.__wpPhoneInfo = (t) => { $("phStepsInfo").textContent = String(t || ""); renderPhoneLog(); };
+  // when the phone read its step counter and which day got the steps (the app keeps the last 40 readings)
+  function renderPhoneLog() {
+    const A = phoneApi(), el = $("phStepsLog"); if (!A || !el || typeof A.phoneLog !== "function") return;
+    let log = []; try { log = JSON.parse(A.phoneLog() || "[]"); } catch (e) {}
+    const rows = log.slice(-10).reverse().map((r) => `<li>${esc(String(r.t || "").slice(8, 10) + "." + String(r.t || "").slice(5, 7) + ". " + String(r.t || "").slice(11))} · ${esc(String(r.src || ""))} · +${fmt(r.n || 0)} für ${esc(dm(String(r.day || "")))}</li>`);
+    el.innerHTML = rows.length ? `<div>Letzte Ablesungen:</div><ul style="margin:2px 0 0;padding-left:18px">${rows.join("")}</ul>` : "";
+  }
   window.__wpHcInfo = (t) => { $("phScaleInfo").textContent = "Health Connect: " + String(t || ""); };
   function initPhone() {
     const A = phoneApi();
@@ -27,6 +34,7 @@
     $("phStepsOn").onchange = (e) => save(e.target.checked);
     $("phScaleOn").onchange = (e) => save(e.target.checked);
     try { phoneData = JSON.parse(A.phoneSteps() || "{}"); } catch (e) {}
+    renderPhoneLog();
     // also after an APK update the app learns the switches again; permissions are asked for only the first time
     save(first);
   }
