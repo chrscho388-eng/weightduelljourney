@@ -26,7 +26,7 @@
       return `<details class="recipe"${ref && ref === openRecipe ? " open" : ""}><summary>Rezept${r.minutes ? ` · ${fmt(r.minutes)} Min.` : ""}</summary>`
         + `<div class="ppbar"><span class="small muted">${esc(r.servings || "1 Portion")}</span><span class="pptog" role="group" aria-label="Zutaten für"><button type="button" data-pp="1">1 Person</button><button type="button" data-pp="2">2 Personen</button></span></div>`
         + (isPot(r) ? `<div class="small muted pp2only">Die Mengen sind für den ganzen Topf, der reicht für euch beide und einen Rest.</div>` : "")
-        + `<ul>${r.ingredients.map((i) => `<li><span class="pp1only">${esc(i.amount ? ppAmount(i.amount, r, 1) + " " : "")}</span><span class="pp2only">${esc(i.amount ? ppAmount(i.amount, r, 2) + " " : "")}</span>${esc(i.item)}${i.note ? ` <span class="muted">(${esc(i.note)})</span>` : ""}${i.have ? ` <span class="muted">(da)</span>` : ""}</li>`).join("")}</ul>`
+        + `<ul>${r.ingredients.map((i) => `<li><span class="pp1only">${esc(i.amount ? ppAmount(i.amount, r, 1) + " " : "")}</span><span class="pp2only">${esc(i.amount ? ppAmount(i.amount, r, 2) + " " : "")}</span>${esc(i.item)}<span class="pp1only">${ingKcal(i, r, 1)}</span><span class="pp2only">${ingKcal(i, r, 2)}</span>${i.note ? ` <span class="muted">(${esc(i.note)})</span>` : ""}${i.have ? ` <span class="muted">(da)</span>` : ""}</li>`).join("")}</ul>`
         + `<div class="small muted pp2only">In der Anleitung stehen die Mengen für 1 Person.</div>`
         + `<ol>${(r.steps || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`
         + (r.tip ? `<div class="small muted">${esc(r.tip)}</div>` : "")
@@ -44,16 +44,16 @@
     return `<div class="recipe small"><span class="rhint">Tippen für Rezept ›</span><span class="status small"></span></div>`;
   }
   function recipePrompt(m, wish) {
-    const cur = wish && m.recipe ? `Bisheriges Rezept (JSON): ${JSON.stringify(m.recipe).slice(0, 2500)}\nÄnderungswunsch der Person: ${wish}\nPasse das Rezept an diesen Wunsch an. Halte kcal und Eiweiß möglichst gleich; passe Mengen an, wenn sich Zutaten ändern.\nGib zusätzlich im Feld "meal" den passenden Titel des Gerichts, die neue Zutatenzeile im Stil des Plans (Mengen für 1 Portion, inklusive Beilagen wie Shake) und die neuen kcal und Eiweiß der Portion zurück, damit Titel, Zutatenzeile und Werte zum Rezept passen.\n` : "";
+    const cur = wish && m.recipe ? `Bisheriges Rezept (JSON): ${JSON.stringify(m.recipe).slice(0, 2500)}\nÄnderungswunsch der Person: ${wish}\nPasse das Rezept an diesen Wunsch an. Halte kcal und Eiweiß möglichst gleich; passe Mengen an, wenn sich Zutaten ändern.\nGib zusätzlich im Feld "meal" den passenden Titel des Gerichts, die neue Zutatenzeile im Stil des Plans (Mengen für 1 Portion, inklusive Beilagen wie Shake), die neuen kcal und Eiweiß der Portion und in "parts" die Zutaten dieser Zeile einzeln mit kcal und Eiweiß zurück, damit Titel, Zutatenzeile und Werte zum Rezept passen.\n` : "";
     return `${cur}Schreibe ein einfaches, schnelles Rezept auf Deutsch für dieses Gericht aus einem Abnehm-Wochenplan.
 Gericht: ${m.name}
 ${m.detail ? "Mengen und Zutaten laut Plan: " + m.detail + "\n" : ""}Zielwerte für die Portion: ${m.kcal || 0} kcal, ${m.protein || 0} g Eiweiß.
 - Die Zutatenmengen sind für genau diese eine Portion und treffen die Zielwerte. Halte dich an die Mengen aus dem Plan.
 - Wenige Schritte, alltagstauglich, ohne Spezialgeräte.
-- Jede Zutat hat amount (Zahl + Einheit, Brüche als Zahl, z. B. "0,5" statt "½"; Eier in Stück), item (nur der Name des Produkts), optional note (Zubereitung oder Hinweis, z. B. "Saft", "in Streifen") und have: true, wenn die Zutat aus Vorrat oder Rest stammt. Eiklar nie einzeln, rechne es in ganze Eier um. Zitrusfrüchte nur als Frucht (1 Limette), Saft oder Schale in note.
+- Jede Zutat hat amount (Zahl + Einheit, Brüche als Zahl, z. B. "0,5" statt "½"; Eier in Stück), item (nur der Name des Produkts), kcal und protein (ganze Zahlen) für genau diese Menge, optional note (Zubereitung oder Hinweis, z. B. "Saft", "in Streifen") und have: true, wenn die Zutat aus Vorrat oder Rest stammt. Eiklar nie einzeln, rechne es in ganze Eier um. Zitrusfrüchte nur als Frucht (1 Limette), Saft oder Schale in note.
 ${S.estimateHints ? "Hinweise der Person (No-Gos und Vorlieben beachten):\n" + S.estimateHints.slice(0, 600) + "\n" : ""}${S.planRules ? "Dauerhafte Wünsche der Person (Vorrang):\n" + String(S.planRules).slice(0, 800) + "\n" : ""}
 Antworte nur mit JSON in genau dieser Form:
-{${cur ? '"meal":{"name":"…","detail":"…","kcal":0,"protein":0},' : ""}"servings":"1 Portion (für 2 Personen Mengen verdoppeln)","minutes":0,"ingredients":[{"amount":"150 g","item":"Hähnchenbrust","note":"in Streifen"}],"steps":["…"],"tip":"ein kurzer Tipp oder leer"}`;
+{${cur ? '"meal":{"name":"…","detail":"…","kcal":0,"protein":0,"parts":[{"t":"150 g Hähnchenbrust","kcal":165,"protein":35}]},' : ""}"servings":"1 Portion (für 2 Personen Mengen verdoppeln)","minutes":0,"ingredients":[{"amount":"150 g","item":"Hähnchenbrust","kcal":165,"protein":35,"note":"in Streifen"}],"steps":["…"],"tip":"ein kurzer Tipp oder leer"}`;
   }
   function locateMeal(plan, ref) {
     const [kind, idx] = ref[0] === "s" ? ["s", +ref.slice(2)] : ["d", ref.slice(1).split(":").map(Number)];
@@ -61,7 +61,7 @@ Antworte nur mit JSON in genau dieser Form:
     return pick;
   }
   // Zutat: amount (Zahl + Einheit), item (nur der Name), note (Hinweis, optional), have (Vorrat/Rest, optional)
-  const cleanIngs = (list) => list.slice(0, 25).map((i) => ({ amount: String(i.amount || "").slice(0, 40), item: String(i.item || "").slice(0, 120), ...(i.note ? { note: String(i.note).slice(0, 80) } : {}), ...(i.have === true ? { have: true } : {}) })).filter((i) => i.item);
+  const cleanIngs = (list) => list.slice(0, 25).map((i) => ({ amount: String(i.amount || "").slice(0, 40), item: String(i.item || "").slice(0, 120), ...(ikNum(i.kcal) != null ? { kcal: ikNum(i.kcal), ...(ikNum(i.protein) != null ? { protein: ikNum(i.protein) } : {}) } : {}), ...(i.note ? { note: String(i.note).slice(0, 80) } : {}), ...(i.have === true ? { have: true } : {}) })).filter((i) => i.item);
   const cleanRecipe = (r) => ({
     servings: String(r.servings || "1 Portion").slice(0, 120), minutes: Math.max(0, Math.round(+r.minutes || 0)),
     ingredients: cleanIngs(r.ingredients),
@@ -71,7 +71,8 @@ Antworte nur mit JSON in genau dieser Form:
   function applyMealChange(target, mc) {
     if (!mc || typeof mc !== "object") return;
     if (mc.name) target.name = String(mc.name).slice(0, 120);
-    if (mc.detail) target.detail = String(mc.detail).slice(0, 500);
+    if (mc.detail) { if (mc.detail !== target.detail) delete target.parts; target.detail = String(mc.detail).slice(0, 500); }
+    if (Array.isArray(mc.parts)) target.parts = cleanPlanParts(mc.parts);
     if (+mc.kcal > 0) target.kcal = Math.round(+mc.kcal);
     if (+mc.protein > 0) target.protein = Math.round(+mc.protein);
   }

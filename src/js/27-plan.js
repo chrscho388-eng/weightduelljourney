@@ -62,17 +62,18 @@
     if (!p) { el.innerHTML = `<div class="panel muted" style="margin-top:14px">Für diese Woche gibt es noch keinen Plan.${sample ? " Beschreib oben, was du brauchst, dann erstellt Claude einen." : ""}</div>`; return; }
     let h = (isProposal ? `<p style="margin-top:12px"><span class="pill warn">Vorschlag</span></p>` : "") + askedHtml;
     h += p.note ? `<p class="small muted" style="margin-top:12px">${esc(p.note)}</p>` : "";
+    if (!isProposal) h += ikBoxHtml(p);
     (p.days || []).forEach((d, di) => {
       const tk = (d.meals || []).reduce((a, m) => a + (m.kcal || 0), 0), tp = (d.meals || []).reduce((a, m) => a + (m.protein || 0), 0);
       const open = d.date in dayOpen ? dayOpen[d.date] : d.date === todayStr();
       h += `<details class="planday panel${d.date === todayStr() ? " today" : ""}" data-date="${d.date}"${open ? " open" : ""}><summary><h3><span>${WD[weekday(d.date)]} ${dm(d.date)}${d.type ? ` <span class="pill">${esc(d.type)}</span>` : ""}</span><span class="num">${fmt(tk)} kcal · ${fmt(tp)} g Eiweiß</span></h3></summary>`;
       if (d.info) h += `<div class="small muted">${esc(d.info)}</div>`;
-      (d.meals || []).forEach((m, mi) => h += `<div ${mealAttrs(m, isProposal ? null : "d" + di + ":" + mi)}><div><div class="slot">${esc(m.slot || "")}</div>${esc(m.name)}</div><div class="mv">${fmt(m.kcal)} kcal\n${fmt(m.protein)} g Eiweiß</div>${m.detail ? `<div class="detail">${esc(m.detail)}</div>` : ""}${recipeHtml(m, isProposal ? null : "d" + di + ":" + mi)}</div>`);
+      (d.meals || []).forEach((m, mi) => h += `<div ${mealAttrs(m, isProposal ? null : "d" + di + ":" + mi)}><div><div class="slot">${esc(m.slot || "")}</div>${esc(m.name)}</div><div class="mv">${fmt(m.kcal)} kcal\n${fmt(m.protein)} g Eiweiß</div>${partsHtml(m)}${recipeHtml(m, isProposal ? null : "d" + di + ":" + mi)}</div>`);
       h += `</details>`;
     });
     if ((p.swaps || []).length) {
       h += `<h3>Tauschgerichte</h3><p class="small muted" style="margin:-4px 0 8px">Alternativen mit ähnlichen Werten. Du kannst sie gegen jedes Abendessen der Woche tauschen.</p><div class="panel">`;
-      p.swaps.forEach((m, mi) => h += `<div ${mealAttrs(m, isProposal ? null : "s:" + mi)}><div>${esc(m.name)}</div><div class="mv">${fmt(m.kcal)} kcal\n${fmt(m.protein)} g Eiweiß</div>${m.detail ? `<div class="detail">${esc(m.detail)}</div>` : ""}${recipeHtml(m, isProposal ? null : "s:" + mi)}</div>`);
+      p.swaps.forEach((m, mi) => h += `<div ${mealAttrs(m, isProposal ? null : "s:" + mi)}><div>${esc(m.name)}</div><div class="mv">${fmt(m.kcal)} kcal\n${fmt(m.protein)} g Eiweiß</div>${partsHtml(m)}${recipeHtml(m, isProposal ? null : "s:" + mi)}</div>`);
       h += `</div>`;
     }
     el.innerHTML = h;
@@ -88,6 +89,7 @@
       if (!wish) { st.textContent = "Beschreibe kurz, was sich ändern soll."; st.classList.add("err"); return; }
       changeRecipe(row, wish, b.dataset.rc === "later");
     });
+    el.querySelectorAll(".ikbox [data-ik]").forEach((b) => b.onclick = () => ikFill(b));
     el.querySelectorAll(".pmeal .rwish").forEach((t) => t.onclick = (e) => e.stopPropagation());
     el.querySelectorAll(".pptog [data-pp]").forEach((b) => b.onclick = (e) => {
       e.stopPropagation();

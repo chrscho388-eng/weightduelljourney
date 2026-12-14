@@ -7,7 +7,7 @@
     if (prev) [...(prev.days || []).flatMap((d) => d.meals || []), ...(prev.swaps || [])].forEach((m) => { if (m.recipe) known[m.name] = m.recipe; });
     const meal = (m) => {
       const name = String(m.name || "").slice(0, 120);
-      return { slot: String(m.slot || "").slice(0, 40), name, detail: String(m.detail || "").slice(0, 400), kcal: Math.round(Number(m.kcal) || 0), protein: Math.round(Number(m.protein) || 0), cook: m.cook === true, ...(known[name] ? { recipe: known[name] } : {}) };
+      return { slot: String(m.slot || "").slice(0, 40), name, detail: String(m.detail || "").slice(0, 400), kcal: Math.round(Number(m.kcal) || 0), protein: Math.round(Number(m.protein) || 0), cook: m.cook === true, ...(Array.isArray(m.parts) ? { parts: cleanPlanParts(m.parts) } : {}), ...(known[name] ? { recipe: known[name] } : {}) };
     };
     const days = (Array.isArray(raw && raw.days) ? raw.days : []).filter((d) => d && inWeek(d.date))
       .map((d) => ({ date: d.date, ...(d.type ? { type: String(d.type).slice(0, 20) } : {}), ...(d.info ? { info: String(d.info).slice(0, 300) } : {}), meals: (Array.isArray(d.meals) ? d.meals : []).filter((m) => m && m.name).map(meal) }))
@@ -36,13 +36,14 @@ Regeln:
 - Ändere nur, was der Wunsch betrifft, und gleiche danach den Rest so aus, dass die Ziele möglichst gehalten werden. Eiweiß hat Vorrang.
 - Tage vor heute nicht ändern.
 - Jede Mahlzeit mit slot (z. B. Frühstück, Mittag, Abend, Nachtisch), name, detail (Zutaten mit Gramm roh, Eier in Stück, Eiklar nie einzeln, Zitrusfrüchte nur als Frucht; Vorrat oder Reste in Klammern als "(Vorrat)" bzw. "(Rest von …)"), kcal und protein als je EIN Mittelwert, nie Spannen.
+- parts je Mahlzeit: die Zutaten aus detail einzeln, in derselben Reihenfolge, t = der Zutatentext aus detail, mit kcal und protein für genau diese Menge (ganze Zahlen); ist detail keine Zutatenliste (z. B. Tipps fürs Essen auswärts), parts: [].
 - cook: true nur für Gerichte, die man selbst kocht oder zubereitet und für die ein Rezept sinnvoll ist; false für Fertiges, Kantine, Lieferdienst, auswärts, Shakes, Skyr, Joghurt-Frühstück und Ähnliches.
 - Bei auswärts essen: eine realistische Schätzung als Mahlzeit, im detail kurze Tipps für eine gute Wahl.
 - type pro Tag optional (eines von ${dayTypes().map((t) => t.id).join(", ")} oder Event), info pro Tag optional für einen kurzen Hinweis.
 - Gib immer den kompletten Plan der Woche zurück, auch unveränderte Tage.
 
 Antworte nur mit JSON in genau dieser Form, ohne weiteren Text:
-{"summary":"1 bis 3 Sätze auf Deutsch, was du geändert hast und warum","plan":{"note":"…","days":[{"date":"JJJJ-MM-TT","type":"…","info":"…","meals":[{"slot":"…","name":"…","detail":"…","kcal":0,"protein":0,"cook":true}]}],"swaps":[{"name":"…","detail":"…","kcal":0,"protein":0,"cook":true}]}}`;
+{"summary":"1 bis 3 Sätze auf Deutsch, was du geändert hast und warum","plan":{"note":"…","days":[{"date":"JJJJ-MM-TT","type":"…","info":"…","meals":[{"slot":"…","name":"…","detail":"…","parts":[{"t":"…","kcal":0,"protein":0}],"kcal":0,"protein":0,"cook":true}]}],"swaps":[{"name":"…","detail":"…","parts":[{"t":"…","kcal":0,"protein":0}],"kcal":0,"protein":0,"cook":true}]}}`;
   }
   $("planPrompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const b = !$("planAdjustBtn").hidden ? $("planAdjustBtn") : $("planLaterBtn"); if (!b.hidden) b.click(); } });
   $("planAdjustBtn").onclick = async () => {
