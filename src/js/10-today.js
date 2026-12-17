@@ -49,6 +49,7 @@
       if (m.auto || m.pending) st.style.visibility = "hidden";
       li.append(nm, v, st, x);
       const det = mealDetails(m); if (det) li.append(det);
+      const qb = qaBox(m, curDay); if (qb) li.append(qb);
       const fit = mealFit(m, curDay); if (fit) li.append(fit);
       if (medit && medit.id === m.id && medit.day === curDay) li.append(mEditBox(m));
       ul.append(li);
@@ -66,6 +67,7 @@
       if (!ib.hidden) { ib.textContent = dd.interim ? "Zwischen-Review ansehen ›" : "Zwischen-Review erstellen ›";
         ib.onclick = () => { if (!dd.interim) saveDay(curDay, (d) => { d.interim = { at: new Date().toISOString() }; }); curWeek = wkStart(curDay); location.hash = "#woche"; renderWeek(); }; } }
     renderDayReport();
+    renderQaList();
     // plan chips
     const plan = plans[mondayOf(curDay)]; // meal plans stay Mon–Sun
     const pday = plan && (plan.days || []).find((x) => x.date === curDay);

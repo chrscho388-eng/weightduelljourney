@@ -83,7 +83,12 @@
     "id": "c",
     "label": "Kantine",
     "kcal": 800,
-    "protein": 45
+    "protein": 45,
+    "qa": {
+     "note": "Menge plausibel, Wert gelassen.",
+     "q": "Waren es eher 55 g?",
+     "at": "2026-11-03T20:00:00.000Z"
+    }
    }
   ],
   "updatedAt": "2026-11-03T20:00:00.000Z",

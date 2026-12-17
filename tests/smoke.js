@@ -162,6 +162,16 @@ const groups = [
     check(!out.length && inX.every(([, y]) => y >= 10 && y <= 270), `range ${rg}: no label or curve cut off (${out.slice(0, 3).join(", ")})`);
   }
   await pg.click('#rangeChips [data-range="start"]'); await pg.waitForTimeout(150);
+  // notes and questions from Claude's check: overview on Heute, answer goes into the day
+  await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+  check((await pg.textContent("#qaList")).includes("1 Rückfrage offen") && (await pg.textContent("#qaList")).includes("Waren es eher 55 g?"), "open question listed on Heute");
+  await pg.fill("#qaList .qain", "eher 55 g"); await pg.click('#qaList [data-qa="send"]'); await pg.waitForTimeout(250);
+  const qaDay = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-03")));
+  const qaM = qaDay.meals.find((m) => m.id === "c");
+  check(qaM.qa.answer === "eher 55 g" && qaM.at > "2026-11-03T20:00:00.000Z" && !(await pg.textContent("#qaList")).includes("offen"), "answer saved with a new meal stamp, question no longer open");
+  await pg.click('#qaList [data-day="2026-11-03"]'); await pg.waitForTimeout(150);
+  check((await pg.textContent("#mealList")).includes("Deine Antwort: „eher 55 g“"), "note shown under the entry");
+  await pg.click("#nextDay"); await pg.waitForTimeout(150);
   // plan + shopping list
   await pg.click("nav.tabs a[data-tab=plan]"); await pg.waitForTimeout(150);
   check((await pg.textContent("#planBody")).includes("Reispfanne"), "plan shows meals");
