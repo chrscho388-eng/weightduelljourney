@@ -22,9 +22,10 @@
       renderAll();
     }, () => { $("dbNotice").hidden = false; });
     base.collection("plans").onSnapshot((snap) => {
+      plansLoaded = true;
       snap.docChanges().forEach((ch) => { if (ch.type === "removed") delete plans[ch.doc.id]; else plans[ch.doc.id] = ch.doc.data(); });
       renderAll();
-    }, () => {});
+    }, () => { plansLoaded = true; renderAll(); });
   })();
   async function initSample() {
     sample = await use("sample");

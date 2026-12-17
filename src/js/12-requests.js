@@ -8,7 +8,7 @@
     saveDay(curDay, (doc) => {
       doc.meals = doc.meals || [];
       doc.meals.push({ id: uid(), label: text ? text.slice(0, 200) : "Foto", kcal: 0, protein: 0, pending: true, reqAt: new Date().toISOString(), request: text.slice(0, 600), ...(photo ? { photo } : {}), ...(pics.length > 1 ? { photos: pics } : {}) });
-      if (!doc.dayType) doc.dayType = defaultType(curDay);
+      pinType(doc, curDay);
     });
     $("mealText").value = "";
     setStatus("estStatus", "An Claude geschickt. Die Werte erscheinen nach dem nächsten Abgleich.");
@@ -97,7 +97,7 @@
     const day = date || curDay;
     saveDay(day, (doc) => {
       doc.meals = doc.meals || [];
-      if (!doc.dayType) doc.dayType = defaultType(day);
+      pinType(doc, day);
       items.forEach((it) => doc.meals.push({ id: uid(), label: String(it.label).slice(0, 300), kcal: Math.round(Number(it.kcal) || 0), protein: Math.round(Number(it.protein) || 0), ...(it.fromPlan ? { fromPlan: it.fromPlan } : {}), ...(it.photo ? { photo: it.photo } : {}), ...(it.seen ? { seen: String(it.seen).slice(0, 600) } : {}), ...(it.parts && it.parts.length ? { parts: it.parts } : {}), ...(it.nutr ? { nutr: it.nutr } : {}), ...(it.fb ? { fb: it.fb } : {}) }));
     });
   }

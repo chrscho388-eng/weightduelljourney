@@ -1,5 +1,7 @@
   // ---- fixed daily entries by day type (e.g. cappuccino, skyr), entered by the app itself ----
-  let daysLoaded = false;
+  let daysLoaded = false, plansLoaded = false;
+  // the day type is only stored once the week plans are loaded, otherwise the weekday default (e.g. HO) would win over the plan (e.g. Büro)
+  const pinType = (doc, date) => { if (!doc.dayType && plansLoaded) doc.dayType = defaultType(date); };
   const DAY_TYPES = [{ id: "HO", name: "Home Office" }, { id: "Büro", name: "Büro" }, { id: "WE", name: "Wochenende" }, { id: "Frei", name: "Feiertag / frei" }];
   const BUILTIN_TYPES = DAY_TYPES.map((t) => t.id);
   const DAY_WEEK = ["HO", "HO", "HO", "HO", "HO", "WE", "WE"];
@@ -27,7 +29,7 @@
   function ensureFixed(date) {
     const cfg = fixedConfig();
     // only once the stored days are loaded, otherwise this would overwrite the day with just the fixed entries
-    if (!cfg || !base || !daysLoaded || date < (cfg.since || "9999") || date > todayStr()) return;
+    if (!cfg || !base || !daysLoaded || !plansLoaded || date < (cfg.since || "9999") || date > todayStr()) return;
     const d = days[date] || {}, off = new Set([...(d.fixedOff || []), ...(d.coffeeOff ? ["coffee"] : [])]);
     const want = ((cfg.byType || {})[d.dayType || defaultType(date)] || []).map(fixedMealOf).filter((m) => !off.has(m.id));
     // a fixed entry that was changed by hand or through a request (e.g. "2 Portionen") stays as it is
@@ -37,7 +39,7 @@
       const keep = new Map((doc.meals || []).filter((m) => isFx(m) && own(m)).map((m) => [m.id, m]));
       doc.meals = (doc.meals || []).filter((m) => !isFx(m));
       doc.meals.unshift(...want.map((w) => keep.get(w.id) || w));
-      if (!doc.dayType) doc.dayType = defaultType(date);
+      pinType(doc, date);
     });
   }
 

@@ -51,7 +51,7 @@
       if (!v || date > today || phoneAp[date] === v) continue;
       phoneAp[date] = v; apCh = true;
       if (d && Number(d.phoneSteps) === v) continue;
-      saveDay(date, (dd) => { dd.phoneSteps = v; if (!dd.dayType) dd.dayType = defaultType(date); });
+      saveDay(date, (dd) => { dd.phoneSteps = v; pinType(dd, date); });
     }
     if (apCh) { const ks = Object.keys(phoneAp).sort().slice(-60); phoneAp = Object.fromEntries(ks.map((k) => [k, phoneAp[k]])); lsSet(LS + "phoneApplied", JSON.stringify(phoneAp)); }
     // weighings fill only days from switching it on, and only the first time the scale value shows up (a deleted weight stays deleted)

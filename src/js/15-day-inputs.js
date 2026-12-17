@@ -13,7 +13,7 @@
       box.dataset.key = key;
       // "Fertig" on the keyboard closes it (and saves via change), so nobody has to tap next to the field
       box.querySelectorAll("input").forEach((inp) => inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } }));
-      box.querySelectorAll("input").forEach((inp) => inp.onchange = (e) => saveDay(curDay, (dd) => { setSteps(dd, Number(inp.dataset.pct), numOrNull(e.target.value)); if (!dd.dayType) dd.dayType = defaultType(curDay); }));
+      box.querySelectorAll("input").forEach((inp) => inp.onchange = (e) => saveDay(curDay, (dd) => { setSteps(dd, Number(inp.dataset.pct), numOrNull(e.target.value)); pinType(dd, curDay); }));
     }
     list.forEach((p) => { const el = $(idOf(p)); if (document.activeElement !== el) el.value = m[p] || ""; });
     if (phone) {
