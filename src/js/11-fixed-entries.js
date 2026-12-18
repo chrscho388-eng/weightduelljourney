@@ -99,12 +99,8 @@
   }
   // "Wie passt das?": nutrients, Claude's comment and where the day stands after this meal (entries in their order, only what is eaten)
   const dayBudget = (date) => dayDoc(date).event ? S.eventKcal : S.kcalTarget;
-  // budget minus intake of the earlier days of this week (Tue–Mon) that have entries
-  function weekBuffer(date) {
-    let buf = 0;
-    for (let x = wkStart(date); x < date; x = addDays(x, 1)) { const dx = dayDoc(x); if ((dx.meals || []).length) buf += dayBudget(x) - intake(dx); }
-    return buf;
-  }
+  // lead of the earlier days of this week (weigh day to yesterday) over the planned deficit, with burn and steps (see weekDefBuffer)
+  const weekBuffer = (date) => weekDefBuffer(date, false).buf;
   function mealFit(m, date) {
     if (m.pending || m.auto || !(m.kcal > 0) || !hasProfile) return null;
     const d = dayDoc(date), bud = dayBudget(date), meals = (d.meals || []).filter((x) => !x.pending), i = meals.indexOf(m);
@@ -119,14 +115,14 @@
       ` Danach ${date === todayStr() ? "heute" : "an dem Tag"} ${fmt(cum)} von ${fmt(bud)} kcal, ${over > 0 ? fmt(over) + " kcal drüber" : "noch " + fmt(-over) + " kcal"}` +
       (S.proteinTarget ? `; Eiweiß ${fmt(cp)} von ${fmt(S.proteinTarget)} g.` : "."));
     if (date === todayStr()) {
-      const buf = weekBuffer(date), bufTxt = `Die Woche hat bisher ${r10(buf)} kcal Puffer`;
+      const buf = weekBuffer(date), bufTxt = `Die Woche liegt bisher ${r10(buf)} kcal vor dem Soll-Defizit`;
       if (over > 0 && (last || cum - m.kcal <= bud)) {
         // where the surplus goes: tomorrow, or the day after when tomorrow is an event day; at most 500 kcal less on one day
         if (buf >= 500 || buf >= over) P(`${bufTxt}, der Überschuss ist damit gedeckt. Kein Ausgleich nötig, morgen normal essen.`);
         else {
           const need = over - Math.max(0, buf), cut = Math.min(500, need), tm = addDays(date, 1), ev = dayDoc(tm).event, tg = ev ? addDays(date, 2) : tm, tb = dayBudget(tg);
           P((ev ? `Morgen ist Event-Tag, dort nicht zusätzlich sparen. Gleich lieber ${WDL[weekday(tg)]} aus: ` : "Zum Ausgleich ") +
-            `iss ${ev ? "dann" : "morgen"} rund ${r10(tb - cut)} statt ${fmt(tb)} kcal.` + (buf > 0 ? ` Der Wochenpuffer von ${r10(buf)} kcal deckt schon einen Teil.` : "") + (need > 500 ? " Den Rest gleicht die Woche aus." : ""));
+            `iss ${ev ? "dann" : "morgen"} rund ${r10(tb - cut)} statt ${fmt(tb)} kcal.` + (buf > 0 ? ` Der Vorsprung von ${r10(buf)} kcal vor dem Soll-Defizit deckt schon einen Teil.` : "") + (need > 500 ? " Den Rest gleicht die Woche aus." : ""));
         }
       } else if (last && over <= 0) {
         if (buf >= 500) P(`${bufTxt}, du liegst gut im Plan.`);

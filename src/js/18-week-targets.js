@@ -8,6 +8,12 @@
     const out = burn({ date, steps: rest ? { 0: f, [rest]: goal - f } : { 0: goal } });
     return { bal: (d.event ? S.eventKcal : S.kcalTarget) - out, out };
   }
+  // real deficit against the planned deficit of the days of this week before `date` (with it when incl): positive = more deficit than planned
+  function weekDefBuffer(date, incl) {
+    let buf = 0, n = 0;
+    for (let x = wkStart(date); x < date || (incl && x === date); x = addDays(x, 1)) { const dx = dayDoc(x); if (!hasData(dx)) continue; n++; buf += sollBal(x).bal - (intake(dx) - burn(dx)); }
+    return { buf, n };
+  }
   function weekTargets(date) {
     const mon = wkStart(date), n = wkPos(date) + 1, d = dayDoc(date), today = stepsOf(d);
     const r = { n, left: 7 - n + 1 };
@@ -54,8 +60,8 @@
       (k.ist != null ? `<span>Ist-Schnitt bis gestern (${k.days} ${k.days === 1 ? "Tag" : "Tage"})</span><b class="${k.ist > k.soll ? "pos" : "neg"}">${defTxt(k.ist)}</b>` : "") +
       `<span>Heute nötig</span><b>${defTxt(k.need)}</b>` +
       `<span>Heute bisher</span><b class="${k.balToday > k.need ? "pos" : "neg"}">${defTxt(k.balToday)}</b>` +
-      (today ? `<span>Puffer zum Wochen-Soll</span><b class="${k.eatLeft < 0 ? "pos" : ""}">${k.eatLeft < 0 ? "schon " + fmt(Math.round(-k.eatLeft / 10) * 10) + " drüber" : fmt(Math.round(k.eatLeft / 10) * 10) + " kcal"}</b>` : "") + `</div>`;
-    h += `<p class="small muted" style="margin:6px 0 0">Alles in kcal. Soll = ${fmt(S.kcalTarget)} kcal essen und genau das Schrittziel gehen. Heute nötig = Soll × ${t.n} Tage minus das Defizit ${k.days === 1 ? "des Vortags" : "der Vortage"}, damit der Schnitt inklusive heute auf Soll kommt.${today ? " Puffer = heute bisher minus heute nötig (Verbrauch mindestens wie beim Schrittziel)." : ""} ${t.deadline ? `Für ${fmt(S.goalWeight, 1)} kg bis ${dm(S.goalDate)}${S.goalDate.slice(0, 4)} reichen im Schnitt ${fmt(Math.round(t.deadline / 10) * 10)} kcal Defizit pro Tag.` : ""}</p>`;
+      (today ? `<span>Heute noch essen</span><b class="${k.eatLeft < 0 ? "pos" : ""}">${k.eatLeft < 0 ? "schon " + fmt(Math.round(-k.eatLeft / 10) * 10) + " drüber" : fmt(Math.round(k.eatLeft / 10) * 10) + " kcal"}</b>` : "") + `</div>`;
+    h += `<p class="small muted" style="margin:6px 0 0">Alles in kcal. Soll = ${fmt(S.kcalTarget)} kcal essen und genau das Schrittziel gehen. Heute nötig = Soll × ${t.n} Tage minus das Defizit ${k.days === 1 ? "des Vortags" : "der Vortage"}, damit der Schnitt inklusive heute auf Soll kommt.${today ? " „Heute noch essen“ ist, was du heute noch essen darfst, damit der Wochenschnitt auf Soll kommt (Verbrauch mindestens wie beim Schrittziel)." : ""} ${t.deadline ? `Für ${fmt(S.goalWeight, 1)} kg bis ${dm(S.goalDate)}${S.goalDate.slice(0, 4)} reichen im Schnitt ${fmt(Math.round(t.deadline / 10) * 10)} kcal Defizit pro Tag.` : ""}</p>`;
     box.innerHTML = h; box.hidden = false;
   }
 

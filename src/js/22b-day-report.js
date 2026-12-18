@@ -3,17 +3,16 @@
   // (today: an interim "Stand jetzt" with tips for the rest of the day, replaced by the final report after midnight)
   function dayNums(date) {
     const d = dayDoc(date), bud = d.event ? S.eventKcal : S.kcalTarget, g = stepGoalFor(date);
-    let wkIn = 0, wkBud = 0, wkN = 0;
-    for (let x = wkStart(date); x <= date; x = addDays(x, 1)) { const dx = dayDoc(x); if ((dx.meals || []).length) { wkIn += intake(dx); wkBud += dx.event ? S.eventKcal : S.kcalTarget; wkN++; } }
+    const wk = weekDefBuffer(date, date !== todayStr()), wkN = wk.n; // a running day is not complete yet: week up to yesterday
     return { d, bud, kin: intake(d), pr: protein(d), steps: stepsOf(d), goal: g ? (g.min < g.full ? g.min : g.full) : 0, goalFull: g ? g.full : 0,
-      out: burn(d), bal: intake(d) - burn(d), wkN, wkBuf: wkBud - wkIn };
+      out: burn(d), bal: intake(d) - burn(d), wkN, wkBuf: wk.buf };
   }
   function dayReportHtml(date) {
     const n = dayNums(date), k = (v) => `<b class="k">${v}</b>`, live = date === todayStr();
     let h = `<p><b>Essen:</b> ${k(fmt(n.kin) + " kcal")} von ${fmt(n.bud)}${n.d.event ? " (Event-Tag)" : ""}${n.d.travel ? " (Reisetag, inkl. Zuschlag)" : ""}, ` +
       `${n.kin > n.bud ? fmt(n.kin - n.bud) + " drüber" : "noch " + fmt(n.bud - n.kin) + " Luft"} · Eiweiß ${k(fmt(n.pr) + " g")} von ${fmt(S.proteinTarget)} g.</p>`;
     if (n.goalFull) h += `<p><b>Schritte:</b> ${k(fmt(n.steps))} von ${fmt(n.goalFull)}${n.steps >= n.goalFull ? " – Ziel erreicht" : n.goal < n.goalFull && n.steps >= n.goal ? " – Mindestziel erreicht" : ` – ${fmt(n.goalFull - n.steps)} fehlen`}.</p>`;
-    h += `<p><b>Bilanz:</b> ${k(signed(r5(n.bal)) + " kcal")}${live ? " bisher" : ""}. Woche bis hier (${n.wkN} ${n.wkN === 1 ? "Tag" : "Tage"}): ${n.wkBuf >= 0 ? fmt(r5(n.wkBuf)) + " kcal Puffer" : fmt(r5(-n.wkBuf)) + " kcal über Budget"}.</p>`;
+    h += `<p><b>Bilanz:</b> ${k(signed(r5(n.bal)) + " kcal")}${live ? " bisher" : ""}. ${n.wkN ? `Woche ${live ? "bis gestern" : "bis hier"} (${n.wkN} ${n.wkN === 1 ? "Tag" : "Tage"}): ${n.wkBuf >= 0 ? fmt(r5(n.wkBuf)) + " kcal vor dem Soll-Defizit" : fmt(r5(-n.wkBuf)) + " kcal hinter dem Soll-Defizit"}.` : ""}</p>`;
     const r = n.d.dayReport;
     if (r && r.summary) h += `<div class="aireview"><p><b>Claude</b> <span class="small muted">${r.live ? "Stand " + new Date(r.at).toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" }) : "Tagesreport"}</span></p><p>${esc(r.summary)}</p>${r.tip ? `<p><b>Tipp:</b> ${esc(r.tip)}</p>` : ""}</div>`;
     else if (n.d.dayReportRequested) h += `<p class="small muted">Claudes Einschätzung kommt mit dem nächsten Abgleich.</p>`;
@@ -26,7 +25,7 @@
 Ziele: ${n.bud} kcal${n.d.event ? " (Event-Tag)" : ""}, Eiweiß ${S.proteinTarget} g, Schrittziel ${n.goalFull || "–"}${n.goal && n.goal < n.goalFull ? " (Mindestens " + n.goal + ")" : ""}.
 ${WDL[weekday(date)]} ${date}${n.d.travel ? " [Reisetag]" : ""}: Aufnahme ${n.kin} kcal, Eiweiß ${n.pr} g, Schritte ${n.steps}, Verbrauch ${n.out} kcal, Bilanz ${n.bal} kcal.
 Mahlzeiten: ${meals}
-Woche bis hier (${n.wkN} Tage mit Einträgen): ${n.wkBuf >= 0 ? n.wkBuf + " kcal unter" : -n.wkBuf + " kcal über"} dem Budget.${dayDoc(addDays(date, 1)).event ? " Morgen ist Event-Tag." : ""}
+${n.wkN ? `Woche ${live ? "bis gestern" : "bis hier"} (${n.wkN} Tage mit Einträgen), Defizit gegen das Soll-Defizit gerechnet (mit Verbrauch): ${n.wkBuf >= 0 ? Math.round(n.wkBuf) + " kcal vor" : Math.round(-n.wkBuf) + " kcal hinter"} dem Soll.` : ""}${dayDoc(addDays(date, 1)).event ? " Morgen ist Event-Tag." : ""}
 Antworte NUR mit JSON: {"summary": "1–2 Sätze Einschätzung des Tages${live ? " bisher" : ""}", "tip": "1 konkreter Tipp ${live ? "für den Rest des Tages" : "für morgen"}"}`;
   }
   const drBusy = new Set();

@@ -340,7 +340,7 @@ const groups = [
     const big = pg.locator('#mealList li:has(.mname button:text-is("Riesenpizza"))');
     await big.locator(".mfit summary").click(); await pg.waitForTimeout(100);
     const bt = await big.locator(".mfit").textContent();
-    check(/kcal drüber/.test(bt) && (/iss (morgen|dann) rund [\d.]+ statt/.test(bt) || /Puffer, der Überschuss ist damit gedeckt/.test(bt)), "over the budget: compensation tomorrow or covered by the week buffer");
+    check(/kcal drüber/.test(bt) && (/iss (morgen|dann) rund [\d.]+ statt/.test(bt) || /vor dem Soll-Defizit, der Überschuss ist damit gedeckt/.test(bt)), "over the budget: compensation tomorrow or covered by the week buffer");
     await big.locator(".x:not(.star)").click(); await pg.waitForTimeout(300);
   }
   check((await pg.textContent("#sendBtn")) === "Schätzen" && await pg.$eval("#askHint", (e) => e.hidden) && !(await pg.textContent("#view-heute")).includes("später"), "with API key only 'Schätzen', no 'später'");
