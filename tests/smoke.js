@@ -162,15 +162,17 @@ const groups = [
     check(!out.length && inX.every(([, y]) => y >= 10 && y <= 270), `range ${rg}: no label or curve cut off (${out.slice(0, 3).join(", ")})`);
   }
   await pg.click('#rangeChips [data-range="start"]'); await pg.waitForTimeout(150);
-  // notes and questions from Claude's check: overview on Heute, answer goes into the day
+  // notes and questions from Claude's check: Heute shows only a hint, the list with the answer field is in the week tab
   await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
-  check((await pg.textContent("#qaList")).includes("1 Rückfrage offen") && (await pg.textContent("#qaList")).includes("Waren es eher 55 g?"), "open question listed on Heute");
-  await pg.fill("#qaList .qain", "eher 55 g"); await pg.click('#qaList [data-qa="send"]'); await pg.waitForTimeout(250);
+  check((await pg.textContent("#qaList")).includes("1 Rückfrage offen") && !(await pg.textContent("#qaList")).includes("Waren es"), "Heute shows only a hint for an open question");
+  await pg.click("#qaList button"); await pg.waitForTimeout(250);
+  check((await pg.textContent("#weekAsks")).includes("Waren es eher 55 g?"), "week tab lists the open question");
+  await pg.fill("#weekAsks .qain", "eher 55 g"); await pg.click('#weekAsks [data-qa="send"]'); await pg.waitForTimeout(250);
   const qaDay = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-03")));
   const qaM = qaDay.meals.find((m) => m.id === "c");
-  check(qaM.qa.answer === "eher 55 g" && qaM.at > "2026-11-03T20:00:00.000Z" && !(await pg.textContent("#qaList")).includes("offen"), "answer saved with a new meal stamp, question no longer open");
-  await pg.click('#qaList [data-day="2026-11-03"]'); await pg.waitForTimeout(150);
-  check((await pg.textContent("#mealList")).includes("Deine Antwort: „eher 55 g“"), "note shown under the entry");
+  check(qaM.qa.answer === "eher 55 g" && qaM.at > "2026-11-03T20:00:00.000Z" && !(await pg.textContent("#weekAsks")).includes("Rückfrage offen") && !(await pg.textContent("#weekAsks")).includes("Rückfragen offen"), "answer saved with a new meal stamp, question no longer open");
+  await pg.click('#weekAsks [data-day="2026-11-03"]'); await pg.waitForTimeout(150);
+  check((await pg.textContent("#mealList")).includes("Deine Antwort: „eher 55 g“") && !(await pg.isVisible("#qaList")), "note shown under the entry, no overview on Heute");
   await pg.click("#nextDay"); await pg.waitForTimeout(150);
   // plan + shopping list
   await pg.click("nav.tabs a[data-tab=plan]"); await pg.waitForTimeout(150);
@@ -221,6 +223,26 @@ const groups = [
   // request mode (GitHub sync, no API key): plan change goes to Claude for later
   await pg.evaluate(() => { localStorage.setItem("kurs:syncRepo", "a/b"); localStorage.setItem("kurs:syncToken", "x"); });
   await pg.reload(); await pg.waitForTimeout(800);
+  // wish field: stored on today's day, listed with its state in the week tab; claude's reply and question show up there
+  await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+  await pg.click("#wishBox > summary"); await pg.fill("#wishText", "Topfencreme ohne Zucker"); await pg.click("#wishSend"); await pg.waitForTimeout(300);
+  const wd = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-04")));
+  check(wd.wishes.length === 1 && wd.wishes[0].status === "open" && wd.wishes[0].text === "Topfencreme ohne Zucker" && (await pg.inputValue("#wishText")) === "", "wish stored as open on today");
+  await pg.evaluate(() => { const k = "kurs:data/users/local/profile/days/2026-11-04", d = JSON.parse(localStorage.getItem(k)); d.wishes[0].status = "ask"; d.wishes[0].reply = "Wie viel Topfen waren es?"; d.updatedAt = "2099-01-01T00:00:00.000Z"; localStorage.setItem(k, JSON.stringify(d)); });
+  await pg.reload(); await pg.waitForTimeout(800);
+  check((await pg.textContent("#qaList")).includes("2 Rückfragen offen"), "open wish question and the open check question both show in the hint on Heute");
+  await pg.click("#qaList button"); await pg.waitForTimeout(250);
+  check((await pg.textContent("#weekAsks")).includes("Wie viel Topfen waren es?") && (await pg.textContent("#weekAsks")).includes("Rückfrage von Claude"), "week tab shows Claude's question to the wish");
+  await pg.fill("#weekAsks [data-wish] .qain", "250 g"); await pg.click('#weekAsks [data-wa="send"]'); await pg.waitForTimeout(250);
+  const wd2 = await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-04")));
+  check(wd2.wishes[0].answer === "250 g" && wd2.wishes[0].status === "open", "answer to the wish question goes back as open");
+  // an entry that waits for Claude can be extended
+  await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+  await pg.fill("#mealText", "Skyr mit Beeren"); await pg.click("#sendBtn"); await pg.waitForTimeout(300);
+  await pg.click('#mealList .mname button:has-text("Skyr mit Beeren")'); await pg.waitForTimeout(150);
+  await pg.fill("#mealList .qa textarea", "ohne Zucker"); await pg.click("#mealList .qa .btn"); await pg.waitForTimeout(250);
+  const pd = (await pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/2026-11-04")))).meals.find((m) => m.label.startsWith("Skyr mit Beeren"));
+  check(pd && pd.pending && pd.request === "Skyr mit Beeren | Ergänzung: ohne Zucker", "pending entry can be extended");
   await pg.click("nav.tabs a[data-tab=plan]"); await pg.waitForTimeout(150);
   check(await pg.isVisible("#planLaterBtn"), "plan change 'later' button visible without API key");
   await pg.fill("#planPrompt", "Mittwoch Pizza"); await pg.click("#planLaterBtn"); await pg.waitForTimeout(300);

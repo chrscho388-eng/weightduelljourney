@@ -1,3 +1,17 @@
+  // an entry that still waits for Claude can get an addition: it is appended to the request (e.g. "no sugar in the quark")
+  let pendAdd = null;
+  function pendAddBox(m, date) {
+    const box = document.createElement("div"); box.className = "qa open";
+    box.innerHTML = `<div class="small label">Ergänzung für Claude</div><div class="small muted">Der Eintrag wartet noch auf die Schätzung. Was Claude noch wissen soll, wird an deine Beschreibung angehängt.</div>`
+      + `<textarea rows="2" maxlength="300" placeholder="z. B. nur pürierte Erdbeeren, kein Zucker im Topfen"></textarea><div class="btnrow"><button class="btn" type="button" style="padding:4px 10px;font-size:13px">Ergänzen</button></div>`;
+    const ta = box.querySelector("textarea"); ta.onclick = (e) => e.stopPropagation();
+    box.querySelector("button").onclick = (e) => {
+      e.stopPropagation(); const t = ta.value.trim(); if (!t) { ta.focus(); return; }
+      saveDay(date, (d) => { const mm = (d.meals || []).find((x) => x.id === m.id); if (mm && mm.pending) { mm.request = ((mm.request ? mm.request + " | " : "") + "Ergänzung: " + t).slice(0, 900); mm.reqAt = new Date().toISOString(); } });
+      pendAdd = null; renderDay();
+    };
+    return box;
+  }
   // ---- notes and questions from Claude's check of the entries: meal.qa = { note, q?, at, answer?, answerAt?, hidden? } ----
   // Claude writes qa (and a new meal.at) after checking an entry; an answer goes back with the next sync, Claude then replaces qa
   const qaOpen = (qa) => !!(qa && qa.q && !qa.answer);
@@ -28,17 +42,15 @@
     box.innerHTML = `<div class="small label">Geprüft von Claude</div>` + qaInner(m, date);
     qaWire(box, date, m.id); return box;
   }
-  // overview at the top of Heute: open questions and notes of the last 14 days, each with a jump to its day
+  // Heute: only a line when something is open (question of the check, question about a wish); the list itself is in the week tab
   function renderQaList() {
-    const el = $("qaList"), t = todayStr(), items = [];
-    for (let i = 0; i < 14; i++) { const date = addDays(t, -i); (dayDoc(date).meals || []).forEach((m) => { if (qaShown(m.qa)) items.push({ date, m }); }); }
-    const open = items.filter((x) => qaOpen(x.m.qa)).length;
-    el.hidden = !items.length; if (!items.length) { el.innerHTML = ""; return; }
-    const keep = el.querySelector("details"), wasOpen = keep ? keep.open : open > 0;
-    if (keep && keep.contains(document.activeElement) && document.activeElement.classList.contains("qain")) return; // typing an answer
-    items.sort((a, b) => qaOpen(b.m.qa) - qaOpen(a.m.qa));
-    el.innerHTML = `<details class="panel qalist"${wasOpen ? " open" : ""}><summary>${open ? `<span class="pill warn">${open === 1 ? "1 Rückfrage" : open + " Rückfragen"} offen</span> ` : ""}Anmerkungen der Prüfung (${items.length})</summary>`
-      + items.map((x, i) => `<div class="qa${qaOpen(x.m.qa) ? " open" : ""}" data-i="${i}"><button class="linkbtn small" type="button" data-day="${x.date}">${WD[weekday(x.date)]} ${dm(x.date)} · ${esc(x.m.label)} ›</button>${qaInner(x.m, x.date)}</div>`).join("") + `</details>`;
-    el.querySelectorAll(".qa").forEach((box) => { const x = items[+box.dataset.i]; qaWire(box, x.date, x.m.id); });
-    el.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { curDay = b.dataset.day; endEdit(); renderDay(); });
+    const el = $("qaList"), t = todayStr(); let first = null, n = 0;
+    for (let i = 0; i < 14; i++) {
+      const date = addDays(t, -i), d = dayDoc(date);
+      const c = (d.meals || []).filter((m) => qaOpen(m.qa)).length + (d.wishes || []).filter((w) => w.status === "ask").length;
+      if (c) { n += c; if (!first) first = date; }
+    }
+    el.hidden = !n;
+    el.innerHTML = n ? `<button class="linkbtn small" type="button" style="margin-top:6px"><span class="pill warn">${n === 1 ? "1 Rückfrage" : n + " Rückfragen"} offen</span> ansehen und antworten ›</button>` : "";
+    if (n) el.querySelector("button").onclick = () => { curWeek = wkStart(first); location.hash = "#woche"; renderWeek(); };
   }

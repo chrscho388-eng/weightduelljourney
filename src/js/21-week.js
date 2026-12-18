@@ -45,6 +45,7 @@
     curWeek = wkStart(curWeek); // the weigh day may have changed
     const wn = weekNo(curWeek);
     $("weekName").textContent = `${wn >= 1 ? "Woche " + wn : "Vor dem Start"} · ${dm(curWeek)}–${dm(addDays(curWeek, 6))}`;
+    renderWeekAsks();
     const st = weekStats(curWeek);
     let h = "";
     st.rows.forEach((r) => {

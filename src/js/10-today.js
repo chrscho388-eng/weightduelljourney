@@ -38,7 +38,7 @@
       const li = document.createElement("li");
       const nm = document.createElement("div"); nm.className = "mname";
       const b = document.createElement("button"); b.textContent = m.label; b.title = "Anpassen";
-      b.onclick = () => { if (m.pending) return; medit = medit && medit.id === m.id ? null : mEditStart(m); renderDay(); };
+      b.onclick = () => { if (m.pending) { pendAdd = pendAdd === m.id ? null : m.id; renderDay(); return; } medit = medit && medit.id === m.id ? null : mEditStart(m); renderDay(); };
       nm.append(b);
       const v = document.createElement("div"); v.className = "mv"; v.textContent = m.pending ? "wartet auf\nClaude" : `${fmt(m.kcal)} kcal\n${fmt(m.protein)} g Eiweiß`;
       const x = document.createElement("button"); x.className = "x"; x.setAttribute("aria-label", "Löschen: " + m.label); x.textContent = "×";
@@ -49,6 +49,7 @@
       if (m.auto || m.pending) st.style.visibility = "hidden";
       li.append(nm, v, st, x);
       const det = mealDetails(m); if (det) li.append(det);
+      if (m.pending && pendAdd === m.id) li.append(pendAddBox(m, curDay));
       const qb = qaBox(m, curDay); if (qb) li.append(qb);
       const fit = mealFit(m, curDay); if (fit) li.append(fit);
       if (medit && medit.id === m.id && medit.day === curDay) li.append(mEditBox(m));
@@ -67,7 +68,7 @@
       if (!ib.hidden) { ib.textContent = dd.interim ? "Zwischen-Review ansehen ›" : "Zwischen-Review erstellen ›";
         ib.onclick = () => { if (!dd.interim) saveDay(curDay, (d) => { d.interim = { at: new Date().toISOString() }; }); curWeek = wkStart(curDay); location.hash = "#woche"; renderWeek(); }; } }
     renderDayReport();
-    renderQaList();
+    renderQaList(); renderWishBox();
     // plan chips
     const plan = plans[mondayOf(curDay)]; // meal plans stay Mon–Sun
     const pday = plan && (plan.days || []).find((x) => x.date === curDay);

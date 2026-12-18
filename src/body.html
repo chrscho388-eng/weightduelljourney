@@ -37,6 +37,12 @@
       <ul class="meals" id="mealList"></ul>
     </div>
 
+    <details class="panel" id="wishBox" hidden style="margin-top:12px"><summary>Änderung an Claude melden</summary>
+      <p class="small muted" style="margin:8px 0">Schreib, was geändert oder ergänzt werden soll („Topfencreme war ohne Zucker“, „Dienstag war ich im Büro“, „Rezept mit Hähnchen statt Pute“). Claude erledigt es beim nächsten Abgleich und meldet sich im Woche-Tab.</p>
+      <textarea id="wishText" rows="3" maxlength="600" placeholder="Was soll Claude ändern oder hinzufügen?"></textarea>
+      <div class="btnrow"><button class="btn" type="button" id="wishSend">An Claude senden</button></div><span class="status small" id="wishStatus"></span>
+    </details>
+
     <div id="favWrap" hidden>
       <div class="ctitle" style="margin-top:18px"><h3 style="margin:0 0 8px">Schnell eintragen</h3><button class="chip" type="button" id="favEdit" hidden>Bearbeiten</button></div>
       <div class="chips" id="favChips"></div>
@@ -104,6 +110,7 @@
     <div class="picker" id="weekPicker" hidden></div>
     <div id="interimWrap" hidden><h2 id="interimHead">Zwischen-Review</h2><div class="panel review" id="interimReview"></div></div>
       <div id="weekReviewWrap" hidden><h2 id="weekReviewHead">Wochenrückblick</h2><div class="panel review" id="weekReview"></div></div>
+    <div id="weekAsksWrap" hidden><h2>Anfragen und Anmerkungen</h2><div id="weekAsks"></div></div>
     <h2>Tagesbilanz</h2>
     <p class="small muted" style="margin:-4px 0 8px">Tipp auf einen Tag, um seine Einträge zu sehen und zu bearbeiten.</p>
     <div class="panel daylist" id="weekTable"></div>
@@ -250,7 +257,8 @@
         <li><b>Schritte und Gewicht.</b> Trag deine Schritte ein, getrennt nach Steigung (0 % plus die Steigungen aus dem Profil). Am Wiegetag fragt die App nach deinem Gewicht.</li>
         <li><b>Wochenziel.</b> Die App rechnet aus, wie viele Schritte du heute noch gehen musst und wie viel du heute noch essen darfst, damit die ganze Woche aufgeht. Ein schwacher Tag lässt sich so an den nächsten Tagen ausgleichen.</li>
         <li><b>Feste Einträge kommen automatisch dazu,</b> je nach Tagesart (Büro, Home Office, Wochenende), zum Beispiel dein Kaffee. Du legst sie unter Einstellungen selbst fest.</li>
-        <li><b>Geprüfte Einträge.</b> Prüft Claude deine Einträge nach, stehen Anmerkungen und Rückfragen direkt unter dem Eintrag und gesammelt oben im Tag. Rückfragen beantwortest du gleich dort.</li>
+        <li><b>Geprüfte Einträge.</b> Prüft Claude deine Einträge nach, stehen Anmerkungen und Rückfragen direkt unter dem Eintrag und gesammelt oben im Tag. Rückfragen beantwortest du gleich dort, gesammelt für die ganze Woche im Woche-Tab.</li>
+        <li><b>Änderungen an Claude melden.</b> Im Heute-Tab sagst du Claude in einem freien Textfeld, was korrigiert oder ergänzt werden soll. Die Rückmeldung (erledigt oder Rückfrage) steht im Woche-Tab.</li>
         <li>Tipp aufs Datum, um schnell zu einem anderen Tag der Woche zu springen.</li>
       </ul>
       <h4>Woche: wie lief die Woche?</h4><ul>
