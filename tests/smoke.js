@@ -10,6 +10,14 @@ const check = (ok, msg) => { console.log((ok ? "ok   " : "FAIL ") + msg); if (!o
 
 const quick = process.argv.includes("--quick");
 const groups = [
+  ["G-render-buendeln", async ({ pg, check }) => {
+    // several saves while starting (phone steps for 3 days) must not trigger a full render each: a nested render per save used to give 9 renders, now 2
+    await pg.addInitScript(() => { window.WeightplanAndroid = { getVersion: () => "3.99", phoneSteps: () => JSON.stringify({ "2026-11-01": 4321, "2026-11-02": 5555, "2026-11-03": 6000 }), phoneRefresh: () => {}, phoneSetup: () => {}, phoneLog: () => "[]", saveFile: () => "", checkUpdate: () => {}, setReminders: () => {}, dayState: () => {} };
+      document.addEventListener("DOMContentLoaded", () => { window.__n = 0; new MutationObserver((m) => { window.__n += m.length; }).observe(document.getElementById("weekName"), { childList: true, characterData: true, subtree: true }); }); });
+    await pg.reload(); await pg.waitForTimeout(1500);
+    const n = await pg.evaluate(() => window.__n), d3 = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/days/2026-11-03")));
+    check(d3.phoneSteps === 6000 && n >= 1 && n <= 4, "phone steps for several days are taken over with few renders (" + n + ")");
+  }],
   ["A-basis-plan", async ({ pg, errors, openSettings, check }) => {
     check(!/lädt/.test(await pg.textContent("#topMeta")), "header shows weight, not 'lädt'");
     check((await pg.textContent("#dayName")).includes("04.11."), "today view shows the date");

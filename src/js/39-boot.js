@@ -14,18 +14,18 @@
       profileKnown = true;
       hasProfile = !!(s.exists && s.data().startWeight);
       S = { ...DEFAULTS, ...(s.exists ? s.data() : {}) };
-      fillForm(); renderAll(); route();
+      fillForm(); route(); renderSoon();
     }, () => { $("dbNotice").hidden = false; });
     base.collection("days").onSnapshot((snap) => {
       daysLoaded = true;
       snap.docChanges().forEach((ch) => { if (ch.type === "removed") delete days[ch.doc.id]; else days[ch.doc.id] = JSON.parse(JSON.stringify(ch.doc.data())); });
-      renderAll();
+      renderSoon();
     }, () => { $("dbNotice").hidden = false; });
     base.collection("plans").onSnapshot((snap) => {
       plansLoaded = true;
       snap.docChanges().forEach((ch) => { if (ch.type === "removed") delete plans[ch.doc.id]; else plans[ch.doc.id] = ch.doc.data(); });
-      renderAll();
-    }, () => { plansLoaded = true; renderAll(); });
+      renderSoon();
+    }, () => { plansLoaded = true; renderSoon(); });
   })();
   async function initSample() {
     sample = await use("sample");

@@ -20,5 +20,24 @@
       .catch(() => { lsSet(LS + "autoSyncLast", String(prev)); }); // retry on the next opening
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") autoSyncClaude(); });
-  function renderAll() { reportToday(); phoneApply(); updateSyncBtn(); syncRemDay(); renderTop(); if (hasProfile) { renderDay(); renderWeek(); renderHistory(); renderInsights(); renderExpChart(); renderDaily(); renderPlan(); } }
+  // One full render at a time. A save during a render (phone steps, fixed entries) used to start a nested full render inside it;
+  // now such a request only sets a flag, and the render runs once more after the current pass (at most 3 passes).
+  // Phone values are taken over before the pass, so what they save is already shown by it.
+  let rendering = false, rerender = false;
+  function renderAll() {
+    if (rendering) { rerender = true; return; }
+    rendering = true;
+    try {
+      reportToday(); phoneApply();
+      for (let pass = 0; pass < 3; pass++) {
+        rerender = false;
+        updateSyncBtn(); syncRemDay(); renderTop();
+        if (hasProfile) { renderDay(); renderWeek(); renderHistory(); renderInsights(); renderExpChart(); renderDaily(); renderPlan(); }
+        if (!rerender) break;
+      }
+    } finally { rendering = false; }
+  }
+  // for data that arrives from the store (snapshots of profile, days, plans come one after the other): one render for all of them
+  let renderSoonT = 0;
+  function renderSoon() { if (renderSoonT) return; renderSoonT = setTimeout(() => { renderSoonT = 0; renderAll(); }, 0); }
 
