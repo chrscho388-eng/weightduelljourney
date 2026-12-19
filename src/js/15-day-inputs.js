@@ -8,7 +8,7 @@
     const phone = phoneStepsOn() || !!d.phoneSteps;
     const box = $("stepFields"), key = list.join(",") + (phone ? "|p" : ""), idOf = (p) => "steps_" + String(p).replace(".", "_");
     if (box.dataset.key !== key) {
-      box.innerHTML = (phone ? `<div class="field"><label class="label" for="steps_phone" id="steps_phone_l">Flach vom Handy</label><input id="steps_phone" type="number" inputmode="numeric" min="0" step="100" enterkeyhint="done"></div>` : "")
+      box.innerHTML = (phone ? `<div class="field"><label class="label" for="steps_phone" id="steps_phone_l">Flach vom Handy</label><input id="steps_phone" type="number" inputmode="numeric" min="0" step="100" enterkeyhint="done"><div class="small muted" id="steps_phone_n" hidden></div></div>` : "")
         + list.map((p) => `<div class="field"><label class="label" for="${idOf(p)}">${p ? "Schritte bei " + pctFmt(p) : phone ? "Flach ohne Handy" : "Schritte flach (0 %)"}</label><input id="${idOf(p)}" data-pct="${p}" type="number" inputmode="numeric" min="0" step="500" enterkeyhint="done"></div>`).join("");
       box.dataset.key = key;
       // "Fertig" on the keyboard closes it (and saves via change), so nobody has to tap next to the field
@@ -19,7 +19,7 @@
     if (phone) {
       // the phone value can be corrected (e.g. evening steps booked on the next day); the correction is kept as an offset, empty = phone value again
       const el = $("steps_phone"), adj = Number(d.phoneAdj) || 0;
-      $("steps_phone_l").textContent = adj ? `Flach vom Handy (korrigiert, Handy ${fmt(d.phoneSteps || 0)})` : "Flach vom Handy";
+      $("steps_phone_n").textContent = adj ? `Korrigiert, das Handy zählt ${fmt(d.phoneSteps || 0)}` : ""; $("steps_phone_n").hidden = !adj;
       if (document.activeElement !== el) el.value = d.phoneSteps || adj ? phoneStepsOf(d) : "";
       el.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); el.blur(); } };
       el.onchange = (e) => saveDay(curDay, (dd) => { const v = numOrNull(e.target.value), a = v == null ? 0 : Math.round(v - (Number(dd.phoneSteps) || 0)); if (a) dd.phoneAdj = a; else delete dd.phoneAdj; });

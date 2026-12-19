@@ -49,8 +49,6 @@ header.top {
 .brand { font-family: var(--font-display); font-weight: 700; font-size: 26px; letter-spacing: .01em; display: flex; align-items: baseline; gap: 8px; }
 .grade { font-family: var(--font-display); font-weight: 600; font-size: 13px; letter-spacing: .08em; border: 1.5px solid var(--fg); border-radius: 3px; padding: 0 5px; transform: translateY(-2px); }
 .topright { display: flex; align-items: center; gap: 10px; }
-.syncbtn { font: 600 14px var(--font-body); color: var(--accent); background: var(--accent-soft); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
-.syncbtn:disabled { opacity: .6; cursor: default; }
 .syncmsg { font-size: 13px; color: var(--muted); padding: 8px 0 0; }
 .syncmsg.err { color: var(--bad); }
 .top-meta { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.25; white-space: nowrap; }

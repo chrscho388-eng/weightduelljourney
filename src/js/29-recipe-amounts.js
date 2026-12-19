@@ -87,7 +87,7 @@ Antworte nur mit JSON in genau dieser Form:
       if (later || !sample) target.recipeChange = wish.slice(0, 300);
       else {
         st.textContent = "Claude passt das Rezept an …";
-        const r = await sample.json(recipePrompt(meal, wish), { modelTier: "default" });
+        const r = await sample.json(recipePrompt(meal, wish), { modelTier: "default", ...tok(3500) });
         if (!r || !Array.isArray(r.ingredients) || !r.ingredients.length) throw new Error("empty");
         target.recipe = cleanRecipe(r);
         applyMealChange(target, r.meal);
@@ -117,7 +117,7 @@ Antworte nur mit JSON in genau dieser Form:
     }
     row.dataset.busy = "1"; if (hint) hint.hidden = true; st.textContent = "Claude schreibt das Rezept …"; st.classList.remove("err");
     try {
-      const r = await sample.json(recipePrompt(meal), { modelTier: "default" });
+      const r = await sample.json(recipePrompt(meal), { modelTier: "default", ...tok(3500) });
       if (!r || !Array.isArray(r.ingredients) || !r.ingredients.length) throw new Error("empty");
       const recipe = {
         servings: String(r.servings || "1 Portion").slice(0, 120), minutes: Math.max(0, Math.round(+r.minutes || 0)),

@@ -53,7 +53,7 @@ Antworte nur mit JSON in genau dieser Form, ohne weiteren Text:
     const mon = curPlan;
     $("planAdjustBtn").disabled = true; setStatus("planStatus", "Claude passt den Plan an …");
     try {
-      const res = await sample.json(planPrompt(wish, mon, plans[mon] || null), { modelTier: "default" });
+      const res = await sample.json(planPrompt(wish, mon, plans[mon] || null), { modelTier: "default", ...tok(10000) });
       const plan = cleanPlan(res && res.plan, mon);
       if (!plan.days.length) throw { code: "empty" };
       pendingPlan = { week: mon, plan, wish };

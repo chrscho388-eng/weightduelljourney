@@ -174,6 +174,16 @@ const groups = [
   await pg.click('#weekAsks [data-day="2026-11-03"]'); await pg.waitForTimeout(150);
   check((await pg.textContent("#mealList")).includes("Deine Antwort: „eher 55 g“") && !(await pg.isVisible("#qaList")), "note shown under the entry, no overview on Heute");
   await pg.click("#nextDay"); await pg.waitForTimeout(150);
+  // a profile save (favourite star) must not throw the page back to the top; only a tab change does
+  await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
+  await pg.evaluate(() => scrollTo(0, 700)); await pg.waitForTimeout(100);
+  const sy0 = await pg.evaluate(() => Math.round(scrollY));
+  await pg.click("#mealList .star >> nth=1"); await pg.waitForTimeout(300);
+  check(sy0 > 0 && (await pg.evaluate(() => Math.round(scrollY))) === sy0, "a profile save keeps the scroll position");
+  await pg.click("#mealList .star >> nth=1"); await pg.waitForTimeout(200);
+  await pg.click("nav.tabs a[data-tab=woche]"); await pg.waitForTimeout(150);
+  check((await pg.evaluate(() => Math.round(scrollY))) === 0, "a tab change scrolls to the top");
+  await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
   // plan + shopping list
   await pg.click("nav.tabs a[data-tab=plan]"); await pg.waitForTimeout(150);
   check((await pg.textContent("#planBody")).includes("Reispfanne"), "plan shows meals");
@@ -317,7 +327,8 @@ const groups = [
     check(/2 Fotos/.test(su) && (await li.locator("img.mphoto, .dbody p.small").count()) === 2, "an entry with two photos shows both (" + su + ")"); }
   // with an API key Claude reads the menu right away and proposes the office-day lunches
   let estImgs = -1;
-  await pg.route("https://api.anthropic.com/**", (r) => { const body = r.request().postData() || ""; if (body.includes("kcal je Zutat ergänzen")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ meals: { "d0:0": { parts: [{ t: "250 g Skyr", kcal: 160, protein: 27 }] }, "d0:1": { parts: [{ t: "200 g Linsen", kcal: 700, protein: 48 }] } } }) }] }) }); if (body.includes("korrigiert")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ seen: "", items: [{ label: "Testessen ohne Soße", kcal: 515, protein: 42, parts: [{ name: "Reis", grams: 100, kcal: 350, protein: 7 }, { name: "Hähnchen", grams: 150, kcal: 165, protein: 35 }] }], note: "" }) }] }) });
+  const maxTok = [];
+  await pg.route("https://api.anthropic.com/**", (r) => { const body = r.request().postData() || ""; try { maxTok.push(JSON.parse(body).max_tokens); } catch (e) {} if (body.includes("kcal je Zutat ergänzen")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ meals: { "d0:0": { parts: [{ t: "250 g Skyr", kcal: 160, protein: 27 }] }, "d0:1": { parts: [{ t: "200 g Linsen", kcal: 700, protein: 48 }] } } }) }] }) }); if (body.includes("korrigiert")) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ seen: "", items: [{ label: "Testessen ohne Soße", kcal: 515, protein: 42, parts: [{ name: "Reis", grams: 100, kcal: 350, protein: 7 }, { name: "Hähnchen", grams: 150, kcal: 165, protein: 35 }] }], note: "" }) }] }) });
     if (body.includes("Ernährungslog")) { estImgs = (body.match(/"type":"image"/g) || []).length; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ seen: "Teller und Etikett", items: [{ label: "Fertiggericht", kcal: 410, protein: 39, nutr: { fat: 14, carbs: 38, sugar: 6, fiber: 4 }, fb: "Solide Eiweißquelle, eher wenig Gemüse.", parts: [] }], note: "" }) }] }) }); } return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ summary: "Kantine eingeplant", plan: { note: "Kantine", days: [{ date: "2026-11-05", type: "Büro", meals: [{ slot: "Mittag (Kantine)", name: "Frittatensuppe, Kartoffelsalat, Topfencreme", detail: "", kcal: 750, protein: 30, cook: false }] }], swaps: [] } }) }] }) }); });
   await pg.evaluate(() => localStorage.setItem("kurs:apiKey", "sk-test")); await pg.reload(); await pg.waitForTimeout(800);
   await pg.setInputFiles("#photoInput", [{ name: "a.png", mimeType: "image/png", buffer: png }, { name: "b.png", mimeType: "image/png", buffer: png }]); await pg.waitForTimeout(300);
@@ -513,6 +524,7 @@ const groups = [
   check(ikTxt.includes("250 g Skyr160 kcal") && ikTxt.includes("Zutaten zusammen 700 kcal"), "plan shows kcal per ingredient and the mismatch hint");
   await pg.setInputFiles("#canteenInput", { name: "menu.png", mimeType: "image/png", buffer: png }); await pg.waitForTimeout(1000);
   check(await pg.isVisible("#planProposal") && (await pg.textContent("#planBody")).includes("Frittatensuppe"), "canteen proposal shown with API key");
+  check(maxTok.length > 0 && maxTok.every((x) => x >= 1000 && x <= 10000), "API calls ask for a task-sized token limit (" + maxTok.join(",") + ")");
   await pg.click("#planAccept"); await pg.waitForTimeout(400);
   const pl4 = JSON.parse(await pg.evaluate(() => localStorage.getItem("kurs:data/users/local/profile/plans/2026-11-02")));
   check(pl4.days[0].meals[0].name.startsWith("Frittatensuppe") && /^photo:[0-9a-f]{16}$/.test(pl4.canteenMenu || ""), "accepted plan keeps the menu photo");
@@ -641,7 +653,7 @@ const groups = [
   // 3.92: the phone value can be corrected; the correction is an offset, so steps the phone adds later still count
   await pg.fill("#steps_phone", "700"); await pg.$eval("#steps_phone", (e) => e.blur()); await pg.waitForTimeout(200);
   const pc1 = await dayOf();
-  check(pc1.phoneSteps === 4321 && pc1.phoneAdj === -3621 && /korrigiert/.test(await pg.textContent("#steps_phone_l")), "phone steps can be corrected by hand");
+  check(pc1.phoneSteps === 4321 && pc1.phoneAdj === -3621 && /Korrigiert/.test(await pg.textContent("#steps_phone_n")) && (await pg.textContent("#steps_phone_l")) === "Flach vom Handy" && !(await pg.$("#syncHdr")), "phone steps can be corrected by hand");
   await pg.evaluate(() => window.__wpPhoneSteps(JSON.stringify({ "2026-11-04": 4521 }))); await pg.waitForTimeout(300);
   check(await pg.inputValue("#steps_phone") === "900" && (await dayOf()).phoneSteps === 4521, "later phone steps add to the corrected value");
   await pg.fill("#steps_phone", ""); await pg.$eval("#steps_phone", (e) => e.blur()); await pg.waitForTimeout(200);

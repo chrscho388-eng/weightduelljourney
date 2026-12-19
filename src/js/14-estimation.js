@@ -67,7 +67,7 @@ ${ctx ? "Kontext (nur nutzen, wenn sich die Mahlzeit darauf bezieht, z. B. Reste
     if (!text && !images.length) { setStatus("estStatus", "Beschreibe zuerst, was du gegessen hast, oder füge ein Foto hinzu.", true); return false; }
     $("sendBtn").disabled = true; $("estFallback").hidden = true; setStatus("estStatus", "Claude schätzt …");
     try {
-      const opts = { modelTier: "default" };
+      const opts = { modelTier: "default", ...tok(4000) };
       if (images.length) opts.images = images;
       const image = images[0];
       const res = await sample.json(estPrompt(text, !!image), opts);

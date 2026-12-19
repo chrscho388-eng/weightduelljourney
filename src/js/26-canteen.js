@@ -27,7 +27,7 @@
       plans[week] = next;
       if (!direct) { setStatus("canteenStatus", "An Claude geschickt. Der Plan mit Kantinen-Essen kommt beim nächsten Abgleich."); renderPlan(); return; }
       setStatus("canteenStatus", "Claude liest das Menü und plant die Bürotage …");
-      const res = await sample.json(planPrompt(wish, week, cur.days && cur.days.length ? cur : null), { modelTier: "default", images: [file] });
+      const res = await sample.json(planPrompt(wish, week, cur.days && cur.days.length ? cur : null), { modelTier: "default", images: [file], ...tok(10000) });
       const plan = cleanPlan(res && res.plan, week);
       if (!plan.days.length) throw { code: "empty" };
       pendingPlan = { week, plan, wish: "Kantinen-Menü eingeplant" };

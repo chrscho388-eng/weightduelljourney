@@ -78,7 +78,7 @@
           let pick = !a ? b : !b ? a : k.startsWith("profile/days/") ? mergeDay(a, b) : ((b.updatedAt || "") > (a.updatedAt || "") ? b : a);
           pick = photosOut(pick);
           merged[k] = pick;
-          const same = (x) => x && JSON.stringify(x) === JSON.stringify(pick);
+          const same = (x) => x && sameJ(x, pick);
           if (!same(a)) localChanged = true;
           if (!same(b)) remoteChanged = true;
         });
@@ -86,9 +86,9 @@
         Object.entries(merged).forEach(([k, v]) => { if (k.startsWith("profile/days/") && local[k]) { const ids = new Set([...(v.meals || []).map((m) => m.id), ...(v.removed || []), ...(v.fixedOff || []), ...(v.coffeeOff ? ["coffee"] : [])]); (local[k].meals || []).forEach((m) => { if (!ids.has(m.id)) dropped.push(k.slice(-10) + " " + String(m.label).slice(0, 40)); }); } });
         if (dropped.length) { journal("drop", { items: dropped.slice(0, 10) }); syncWarn = "Abgleich hat " + dropped.length + " Eintrag/Einträge entfernt: " + dropped.slice(0, 3).join("; "); } else syncWarn = "";
         if (localChanged) {
-          Object.keys(merged).forEach((k) => { if (k.startsWith("profile/days/") && local[k] && JSON.stringify(merged[k]) !== JSON.stringify(local[k])) backupDoc(k, local[k]); });
+          Object.keys(merged).forEach((k) => { if (k.startsWith("profile/days/") && local[k] && !sameJ(merged[k], local[k])) backupDoc(k, local[k]); });
           applyingRemote = true;
-          Object.entries(merged).forEach(([k, v]) => { if (JSON.stringify(v) !== JSON.stringify(local[k])) lsSet(LS + USER_ROOT + k, JSON.stringify(v)); });
+          Object.entries(merged).forEach(([k, v]) => { if (!sameJ(v, local[k])) lsSet(LS + USER_ROOT + k, JSON.stringify(v)); });
           applyingRemote = false;
           db && db.reloadAll && db.reloadAll();
         }

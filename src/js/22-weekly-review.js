@@ -148,7 +148,7 @@ Antworte NUR mit JSON: {"summary": "2–3 Sätze Gesamteinschätzung", "good": [
     }
     if (b) b.disabled = true; setStatus(id + "AiStatus", "Claude analysiert …");
     try {
-      const res = cleanReview(await sample.json(reviewPrompt(r), { modelTier: "default" }));
+      const res = cleanReview(await sample.json(reviewPrompt(r), { modelTier: "default", ...tok(2500) }));
       if (!res.summary && !res.tips.length) throw { code: "empty" };
       saveDay(at, (d) => { d[fld] = { ...res, at: new Date().toISOString() }; delete d[fld + "Requested"]; });
       renderReview(); renderInterim();

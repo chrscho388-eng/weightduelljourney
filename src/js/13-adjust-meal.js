@@ -74,7 +74,7 @@
       }
       ask.disabled = true; st.classList.remove("err"); st.textContent = "Claude schätzt neu …";
       try {
-        const res = await sample.json(estPrompt(fresh ? `${e.orig.label}. Gib genau EINEN Posten zurück, der alles zusammenfasst.` : `Ein schon eingetragener Posten wird korrigiert. Bisher: ${before}. Änderung: ${change}. Gib genau EINEN Posten mit dem korrigierten Stand zurück.`, false), { modelTier: "default" });
+        const res = await sample.json(estPrompt(fresh ? `${e.orig.label}. Gib genau EINEN Posten zurück, der alles zusammenfasst.` : `Ein schon eingetragener Posten wird korrigiert. Bisher: ${before}. Änderung: ${change}. Gib genau EINEN Posten mit dem korrigierten Stand zurück.`, false), { modelTier: "default", ...tok(3000) });
         const it = res && Array.isArray(res.items) && res.items.find((x) => x && x.label);
         if (!it) throw { code: "empty" };
         e.label = String(it.label).slice(0, 300); e.kcal = Math.round(Number(it.kcal) || 0); e.protein = Math.round(Number(it.protein) || 0);

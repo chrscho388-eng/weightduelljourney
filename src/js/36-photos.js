@@ -43,7 +43,9 @@
   // Whoever changes a value (app, Claude's answers, the review thread) gives it a new stamp; the merge then decides per meal and per
   // field. Before, the whole day decided, and the app saves its day all the time (phone steps), so its old values kept winning.
   const DAY_META = new Set(["meals", "removed", "fAt", "updatedAt", "date"]);
-  const sameJ = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  // JSON text with sorted keys: the same content in another key order counts as equal (mergeDay reorders keys; that used to cause one extra upload)
+  const sj = (v) => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((q) => [q, x[q]])) : x);
+  const sameJ = (x, y) => sj(x) === sj(y);
   // stamps what changed from prev to doc unless it already carries a newer stamp (a value taken over from the other side keeps its own);
   // a changed meal that lost its stamp (e.g. a fixed entry built anew) is stamped too, else the old version comes back with every sync
   function stampDay(prev, doc, t) {
@@ -160,13 +162,15 @@
     if (c === "error") return "Fehler von Claude" + (e.status ? " (" + e.status + (e.detail ? ": " + String(e.detail).slice(0, 140) : "") + ")" : "") + ".";
     return "Unbekannter Fehler" + (c ? " (" + String(c).slice(0, 40) + ")" : e && e.message ? " (" + String(e.message).slice(0, 80) + ")" : "") + ".";
   }
+  // token limit per task; only the own API key (STANDALONE) takes it, the claude.ai runtime gets its usual options
+  const tok = (n) => STANDALONE ? { maxTokens: n } : {};
   function localSample() {
     const key = lsGet(LS + "apiKey");
     if (!key) return null;
     return {
       limits: async () => ({ images: { maxCount: 1 } }),
       json: async (prompt, opts) => {
-        const content = [];
+        const content = [], hasImg = !!((opts && opts.images) || []).length;
         for (const f of (opts && opts.images) || []) { const b64 = await shrinkImage(f); if (b64) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }); }
         content.push({ type: "text", text: prompt });
         const once = async () => {
@@ -175,7 +179,7 @@
             r = await fetch("https://api.anthropic.com/v1/messages", {
               method: "POST",
               headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-              body: JSON.stringify({ model: ESTIMATE_MODEL, max_tokens: 16000, messages: [{ role: "user", content }] })
+              body: JSON.stringify({ model: ESTIMATE_MODEL, max_tokens: Math.min(16000, (opts && opts.maxTokens) || 4000), messages: [{ role: "user", content }] })
             });
           } catch (e) { throw { code: "network" }; }
           if (r.status === 401 || r.status === 403) throw { code: "bad_key" };
@@ -187,9 +191,9 @@
           const m = t.match(/\{[\s\S]*\}/);
           try { return JSON.parse(m ? m[0] : t); } catch (e) { throw { code: "invalid_json" }; }
         };
-        // one automatic second try for passing problems (connection, server error, unreadable answer)
+        // one automatic second try for passing problems (connection, server error, unreadable answer); with images an unreadable answer is not retried (paid twice), the button can be pressed again
         try { return await once(); }
-        catch (e) { if (e && (e.code === "network" || e.code === "invalid_json" || (e.code === "error" && e.status >= 500))) return await once(); throw e; }
+        catch (e) { if (e && (e.code === "network" || (e.code === "invalid_json" && !hasImg) || (e.code === "error" && e.status >= 500))) return await once(); throw e; }
       }
     };
   }

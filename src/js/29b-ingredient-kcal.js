@@ -54,7 +54,7 @@ Antworte nur mit JSON in genau dieser Form:
       if (btn.dataset.ik === "later") next.planChange = (next.planChange ? next.planChange + " | " : "") + IK_WISH + ": parts je Mahlzeit und kcal/protein je Rezeptzutat, sonst nichts ändern";
       else {
         st.textContent = "Claude rechnet die Zutaten …";
-        const n = ikApply(next, await sample.json(ikPrompt(plan), { modelTier: "default" }));
+        const n = ikApply(next, await sample.json(ikPrompt(plan), { modelTier: "default", ...tok(8000) }));
         if (!n) throw new Error("empty");
       }
       next.updatedAt = new Date().toISOString();
