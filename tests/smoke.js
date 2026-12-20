@@ -481,9 +481,10 @@ const groups = [
         localStorage.setItem(D0 + d, JSON.stringify({ date: d, meals: [{ id: "c" + i, label: "Kalibrier-Essen", kcal: 2000, protein: 100 }], ...(i % 7 === 0 ? { weight: 90 } : {}), updatedAt: "2026-10-30T00:00:00.000Z" })); } }, [P, P + "/days/"]);
     await pg.reload(); await pg.waitForTimeout(900);
     const br = await pg.textContent("#balanceRow");
-    check(/angepasst an Gewichtsverlauf−10 %/.test(br), "burn is calibrated from the weigh-ins (" + (br.match(/Gewichtsverlauf.{0,8}/) || [""])[0] + ")");
+    // 3.101: own row "Anpassung an Gewichtsverlauf (−8 %)" with a negative kcal value; −8 %: earlier week −10 %, trend now −3 % → back up at most 2 points per week
+    check(/Anpassung an Gewichtsverlauf \(−8 %\)\s*−\d/.test(br) && !/Anpassung an Gewichtsverlauf \(\+/.test(br), "burn is calibrated from the weigh-ins, as its own negative row (" + (br.match(/Anpassung.{0,40}/) || [""])[0] + ")");
     await pg.click("nav.tabs a[data-tab=einstellungen]"); await pg.waitForTimeout(150);
-    { const ci = await pg.textContent("#pCalibInfo"); check(await pg.isChecked("#pCalib") && /Diese Woche: −10 % aus 3 Wochen/.test(ci), "calibration switch is on by default and explains the factor (" + ci.slice(-60) + ")"); }
+    { const ci = await pg.textContent("#pCalibInfo"); check(await pg.isChecked("#pCalib") && /Diese Woche: −8 % aus 3 Wochen \(gemessen −3 %, begrenzt\)/.test(ci), "calibration switch is on by default and explains the factor (" + ci.slice(-60) + ")"); }
     await pg.evaluate((P) => { const pr = JSON.parse(localStorage.getItem(P)); pr.autoCalib = false; localStorage.setItem(P, JSON.stringify(pr)); }, P);
     await pg.reload(); await pg.waitForTimeout(900); await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
     check(!/angepasst an Gewichtsverlauf/.test(await pg.textContent("#balanceRow")), "switched off: no calibration");

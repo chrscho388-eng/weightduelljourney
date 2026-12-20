@@ -24,8 +24,7 @@
     const avgBal = wdays.length ? wdays.reduce((a, x) => a + intake(x) - burn(x), 0) / wdays.length : null;
     $("balanceRow").innerHTML =
       (() => { const bp = burnParts(d); return bp.manual ? `<span>Verbrauch (von Hand gesetzt)</span><b>${fmt(out)} kcal</b>` :
-        `<span>Grundverbrauch</span><b>${fmt(bp.base)} kcal</b><span>Durch Schritte</span><b>${fmt(bp.steps)} kcal</b><span>Verbrauch gesamt</span><b>${fmt(out)} kcal</b>` +
-        (bp.calib !== 1 ? `<span class="small muted">angepasst an Gewichtsverlauf</span><b class="small muted">${bp.calib > 1 ? "+" : "−"}${fmt(Math.round(Math.abs(bp.calib - 1) * 100))} %</b>` : ""); })() +
+        `<span>Grundverbrauch</span><b>${fmt(bp.base)} kcal</b><span>Durch Schritte</span><b>${fmt(bp.steps)} kcal</b>${bp.adj ? `<span>Anpassung an Gewichtsverlauf (${bp.calib > 1 ? "+" : "−"}${fmt(Math.round(Math.abs(bp.calib - 1) * 100))} %)</span><b>${signed(bp.adj)} kcal</b>` : ""}<span>Verbrauch gesamt</span><b>${fmt(out)} kcal</b>`; })() +
       `<span>Bilanz heute</span><b class="${bal > 0 ? "pos" : "neg"}">${signed(bal)} kcal</b>` +
       (avgBal != null ? `<span>Schnitt ${wn >= 1 ? "Woche " + wn : "dieser Woche"} (${wdays.length} ${wdays.length === 1 ? "Tag" : "Tage"})</span><b class="${avgBal > 0 ? "pos" : "neg"}">${signed(Math.round(avgBal / 5) * 5)} kcal</b>` : "");
 

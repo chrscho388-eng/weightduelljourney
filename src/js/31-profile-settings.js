@@ -134,7 +134,7 @@
   // the settings text about the current calibration (also refreshed when the tab opens: days arrive after the profile)
   function calibInfo() {
     const c = calibFor(wkStart(todayStr())), pc = (f) => (f > 1 ? "+" : f < 1 ? "−" : "±") + fmt(Math.round(Math.abs(f - 1) * 100)) + " %";
-      $("pCalibInfo").textContent = "Vergleicht erwartete und gewogene Abnahme der letzten 4 Wochen (ohne die erste Woche und Wochen mit Reisetagen) und korrigiert den Verbrauch zwischen −15 % und +5 %. " +
+      $("pCalibInfo").textContent = "Vergleicht erwartete und gewogene Abnahme (Trend aller Wiegungen der letzten 5 Wochen, ohne die erste Woche und Wochen mit Reisetagen) und senkt den Verbrauch bei Bedarf um bis zu 15 %. Über das Modell hinaus wird er nie angehoben, damit das erwartete Gewicht vorsichtig bleibt; nach einer Senkung geht er höchstens 2 Prozentpunkte pro Woche zurück. " +
         (c.weeks < 2 ? `Noch zu wenig passende Wochen (${c.weeks} von mindestens 2), bis dahin ±0 %.` : `Diese Woche: ${pc(c.f)} aus ${c.weeks} Wochen${c.raw != null && Math.round(c.raw * 100) / 100 !== c.f ? ` (gemessen ${pc(c.raw)}, begrenzt)` : ""}${S.autoCalib === false ? ", ausgeschaltet" : ""}.`);
   }
   function fillForm() {
