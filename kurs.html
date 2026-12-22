@@ -2331,8 +2331,9 @@ Antworte NUR mit JSON: {"summary": "1–2 Sätze Einschätzung des Tages${live ?
     let L = 46;
     const today = todayStr(), wd = histDays(), lastMs = MS[MS.length - 1].date;
     let xa = MS[0].date, xb = lastMs; // visible time window
-    if (histRange === "start") { xa = S.startWeightDate || MS[0].date; xb = addDays(today, 14); }
-    else if (wd) { xa = addDays(today, -(wd - 1)); xb = addDays(today, 2); }
+    if (histRange === "start") { xa = S.startWeightDate || MS[0].date; xb = addDays(today, 1); } // ends where the expected line ends; future goals only in "Bis Ziel"
+    else if (wd) { xa = addDays(today, -(wd - 1)); xb = addDays(today, 1); }
+    if (histRange === "start" && xb < addDays(xa, 7)) xb = addDays(xa, 7);
     if (xb > lastMs) xb = lastMs;
     if (xb <= xa) xb = addDays(xa, 7);
     const x0 = toUTC(xa), x1 = toUTC(xb);
@@ -2352,9 +2353,10 @@ Antworte NUR mit JSON: {"summary": "1–2 Sätze Einschätzung des Tages${live ?
     if (yMax - yMin < 2) { yMax += 1; yMin -= 1; }
     const X = (s) => L + (toUTC(s) - x0) / (x1 - x0) * (W - L - R);
     const Y = (kg) => T + (yMax - kg) / (yMax - yMin) * (H - T - B);
-    let svg = `<defs><clipPath id="chClip"><rect x="${L - 6}" y="${T - 6}" width="${W - L - R + 12}" height="${H - T - B + 12}"/></clipPath></defs>`;
+    let svg = `<defs><clipPath id="chClip"><rect x="${L - 6}" y="${T - 6}" width="${W - L - R + 12}" height="${H - T - B + 12}"/></clipPath>`;
     const span = yMax - yMin, step = span > 24 ? 5 : span > 10 ? 2 : span > 3 ? 1 : 0.5;
     if (step < 1) L = 62; // "91,5" needs more room than "91"
+    svg += `<clipPath id="chGoal"><rect x="${L}" y="${T - 6}" width="${W - R - L}" height="${H - T - B + 12}"/></clipPath></defs>`; // the goal line stops exactly at the edge
     for (let k = yMin; k <= yMax + 1e-9; k += step) svg += `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${Y(k) + 4}" text-anchor="end">${fmt(k, step < 1 ? 1 : 0)}</text>`;
     const MON = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
     const nd = Math.round((x1 - x0) / 864e5);
@@ -2373,8 +2375,8 @@ Antworte NUR mit JSON: {"summary": "1–2 Sätze Einschätzung des Tages${live ?
     }
     svg += '<g clip-path="url(#chClip)">';
     if (histRange === "goal" || S.goalWeight >= yMin) svg += `<line x1="${L}" x2="${W - R}" y1="${Y(S.goalWeight)}" y2="${Y(S.goalWeight)}" stroke="var(--chart-goal)" stroke-width="1" stroke-dasharray="5 4"/>`;
-    svg += `<polyline fill="none" stroke="var(--chart-goal)" stroke-width="2" points="${MS.map((m) => X(m.date) + "," + Y(m.kg)).join(" ")}"/>`;
-    MS.slice(1).forEach((m) => svg += `<circle cx="${X(m.date)}" cy="${Y(m.kg)}" r="3" fill="var(--chart-goal)"/>`);
+    svg += `<polyline fill="none" stroke="var(--chart-goal)" stroke-width="2" clip-path="url(#chGoal)" points="${MS.map((m) => X(m.date) + "," + Y(m.kg)).join(" ")}"/>`;
+    MS.slice(1).filter((m) => m.date >= xa && m.date <= xb).forEach((m) => svg += `<circle cx="${X(m.date)}" cy="${Y(m.kg)}" r="3" fill="var(--chart-goal)"/>`);
     if (exp.length > 1) svg += `<polyline fill="none" stroke="var(--warn)" stroke-width="2" stroke-dasharray="6 4" points="${exp.map(([d, k]) => X(d) + "," + Y(k)).join(" ")}"/>`;
     if (weights.length) {
       svg += `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="${weights.map((w) => X(w.date) + "," + Y(w.weight)).join(" ")}"/>`;
