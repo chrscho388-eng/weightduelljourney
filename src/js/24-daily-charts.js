@@ -1,12 +1,12 @@
   // ---- daily charts ----
   let selDate = null;
-  const markRange = () => document.querySelectorAll("#rangeChips .chip").forEach((x) => x.classList.toggle("on", x.dataset.range === histRange));
+  const markRange = () => document.querySelectorAll("#rangeChips .chip").forEach((x) => x.classList.toggle("on", !view && x.dataset.range === histRange));
   markRange();
   document.querySelectorAll("#rangeChips .chip").forEach((c) => c.onclick = () => {
-    histRange = c.dataset.range; try { localStorage.setItem("kurs:histRange", histRange); } catch (e) {}
+    view = null; histRange = c.dataset.range; try { localStorage.setItem("kurs:histRange", histRange); } catch (e) {}
     selDate = null; markRange(); renderHistory(); renderExpChart(); renderDaily();
   });
-  // ---- chart cursor: tap a chart for a vertical day line, drag it sideways; every history chart shows the same day ----
+  // ---- chart cursor: tap a chart for a vertical day line, hold and drag it sideways; every history chart shows the same day ----
   // Each chart registers { W, L, R, T, B, xOf(date) -> x or null, dateAt(x) -> date, items(date) -> [{ y, text, color }], note(date) }.
   const cursors = {};
   function paintCursor(id) {
@@ -50,25 +50,70 @@
   function paintCursors() { Object.keys(cursors).forEach(paintCursor); dailyRead(); }
   function setCursor(d) { if (d === selDate) return; selDate = d; paintCursors(); }
   function clearCursor() { if (selDate) setCursor(null); }
+  // ---- free view: one finger sideways moves the time range, two fingers zoom it, a tap or a held finger shows the day's values ----
+  const VIEW_MIN = 7 * DAY;
+  let viewRaf = 0;
+  function setView(a, span) {
+    const { lo, hi } = viewBounds();
+    span = Math.max(VIEW_MIN, Math.min(hi - lo, span)); a = Math.max(lo, Math.min(hi - span, a));
+    view = { a, b: a + span };
+    if (!viewRaf) viewRaf = requestAnimationFrame(() => drawView(false));
+  }
+  // while the finger moves only the charts on screen are drawn, all of them once it is lifted
+  const onScreen = (id) => { const r = $(id).getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; };
+  function drawView(all) {
+    window.cancelAnimationFrame(viewRaf); viewRaf = 0; if (!view) return;
+    const see = {}; ["chart", "chExp", "chEnergy", "chBal", "chProt", "chSteps"].forEach((id) => { see[id] = all || onScreen(id); });
+    viewDraw = true;
+    try { markRange(); if (see.chart) renderWeightChart(); if (see.chExp) renderExpChart(); if (see.chEnergy || see.chBal || see.chProt || see.chSteps) renderDaily(see); } finally { viewDraw = false; }
+  }
+  // the time range a chart shows right now, the start of every gesture
+  function chartRange(id) {
+    if (view) return view;
+    const { lo, hi } = viewBounds(), wd = histDays(), next = toUTC(todayStr()) + DAY;
+    if (histRange === "goal" && id === "chart") return { a: lo, b: hi };
+    return { a: wd ? next - wd * DAY : lo, b: next };
+  }
   function attachCursor(id) {
     const svg = $(id); if (!svg || svg.dataset.cur) return;
     svg.dataset.cur = "1"; svg.classList.add("cursorable");
-    const xAt = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()).x; };
-    let drag = null;
+    const pts = new Map(); let mode = null, from = null, hold = 0; // mode: wait (tap or not yet known), move, zoom, day (held: drags the day line)
+    const geo = () => { const c = cursors[id] || { W: 600, L: 62, R: 10 }, r = svg.getBoundingClientRect(), k = r.width / c.W; return { x: r.left + c.L * k, w: (c.W - c.L - c.R) * k, L: c.L, k: k }; };
+    const frac = (x) => { const g = geo(); return Math.max(0, Math.min(1, (x - g.x) / g.w)); };
+    const dayAt = (x) => { const c = cursors[id], g = geo(); return c && c.dateAt((x - g.x) / g.k + g.L); };
+    const two = () => { const [p, q] = [...pts.values()]; return { mid: (p.x + q.x) / 2, dist: Math.max(24, Math.hypot(p.x - q.x, p.y - q.y)) }; };
+    const begin = (m) => { clearTimeout(hold); const v = chartRange(id); mode = m; from = { a: v.a, span: v.b - v.a, x: [...pts.values()][0].x, w: geo().w, ...(m === "zoom" ? two() : {}) }; if (m === "zoom") from.at = from.a + frac(from.mid) * from.span; };
     svg.addEventListener("pointerdown", (e) => {
-      const c = cursors[id]; if (!c || (e.pointerType === "mouse" && e.button !== 0)) return;
-      const d = c.dateAt(xAt(e)); if (!d) return;
-      drag = { off: d === selDate, moved: false, pid: e.pointerId };
+      if ((e.pointerType === "mouse" && e.button !== 0) || pts.size > 1) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { svg.setPointerCapture(e.pointerId); } catch (err) {}
-      setCursor(d);
+      if (pts.size === 2) { begin("zoom"); return; }
+      begin("wait");
+      hold = setTimeout(() => { if (mode !== "wait") return; mode = "day"; const d = dayAt(from.x); if (d) setCursor(d); }, 350);
     });
     svg.addEventListener("pointermove", (e) => {
-      if (!drag || e.pointerId !== drag.pid) return;
-      const d = cursors[id] && cursors[id].dateAt(xAt(e));
-      if (d && d !== selDate) { drag.moved = true; setCursor(d); }
+      const p = pts.get(e.pointerId); if (!p) return;
+      p.x = e.clientX; p.y = e.clientY;
+      if (mode === "day") { const d = dayAt(p.x); if (d) setCursor(d); return; }
+      if (mode === "wait" && Math.abs(p.x - from.x) > 8) { clearTimeout(hold); mode = "move"; from.x = p.x; }
+      if (mode === "move") setView(from.a - (p.x - from.x) / from.w * from.span, from.span);
+      if (mode === "zoom" && pts.size === 2) {
+        const t = two(), { lo, hi } = viewBounds(), span = Math.max(VIEW_MIN, Math.min(hi - lo, from.span * from.dist / t.dist));
+        setView(from.at - frac(t.mid) * span, span); // the day between the fingers stays between them
+      }
     });
-    svg.addEventListener("pointerup", () => { if (drag && drag.off && !drag.moved) setCursor(null); drag = null; });
-    svg.addEventListener("pointercancel", () => { drag = null; });
+    const end = (e, tap) => {
+      if (!pts.delete(e.pointerId)) return;
+      clearTimeout(hold);
+      if (tap && mode === "wait") { const d = dayAt(e.clientX); if (d) setCursor(d === selDate ? null : d); }
+      if (pts.size) begin("move"); else { if (mode === "move" || mode === "zoom") drawView(true); mode = null; } // one finger left after zooming: go on moving
+    };
+    svg.addEventListener("pointerup", (e) => end(e, true));
+    svg.addEventListener("pointercancel", (e) => end(e, false));
+    // two fingers or a held finger belong to the chart; one finger up or down still scrolls the page
+    const own = (e) => { if ((e.touches.length > 1 || mode === "day") && e.cancelable) e.preventDefault(); };
+    svg.addEventListener("touchstart", own, { passive: false }); svg.addEventListener("touchmove", own, { passive: false });
+    svg.addEventListener("contextmenu", (e) => { if (mode) e.preventDefault(); });
   }
   // value of a step line (last point on or before the date)
   const stepAt = (pts, d) => { let v = null; for (const p of pts) { if (p[0] <= d) v = p; else break; } return v; };
@@ -76,19 +121,20 @@
     const end = todayStr();
     const firstData = Object.keys(days).filter((d) => hasData(days[d])).sort()[0] || end;
     const range = histDays();
-    let start = range ? addDays(end, -(range - 1)) : firstData;
+    const start = view ? dateOf(view.a) : range ? addDays(end, -(range - 1)) : firstData, last = view ? dateOf(view.b - 1) : end;
     const rows = [];
-    for (let d = start; d <= end; d = addDays(d, 1)) {
+    // six days more at the front, so the 7-day mean of a day does not depend on the time range shown
+    for (let d = addDays(start, -6); d <= last; d = addDays(d, 1)) rows.push(memo("day" + d, () => {
       const doc = dayDoc(d), has = !!hasData(doc);
       const g = stepGoalFor(d);
       const goals = { goal: g ? g.full : null, goalMin: g && g.min < g.full ? g.min : null };
-      rows.push(has ? { date: d, has, kin: intake(doc), out: burn(doc), bal: intake(doc) - burn(doc), pr: protein(doc), ev: !!doc.event, inc: stepsOf(doc) - (stepsMap(doc)[0] || 0), flat: stepsMap(doc)[0] || 0, ...goals } : { date: d, has, ...goals });
-    }
+      return has ? { date: d, has, kin: intake(doc), out: burn(doc), bal: intake(doc) - burn(doc), pr: protein(doc), ev: !!doc.event, inc: stepsOf(doc) - (stepsMap(doc)[0] || 0), flat: stepsMap(doc)[0] || 0, ...goals } : { date: d, has, ...goals };
+    }));
     rows.forEach((r, i) => { // rolling 7-day mean of recorded days
       const win = rows.slice(Math.max(0, i - 6), i + 1).filter((x) => x.has);
       r.avg7 = r.has && win.length ? win.reduce((a, x) => a + x.bal, 0) / win.length : null;
     });
-    return rows;
+    return rows.slice(6);
   }
   function niceStep(span) { for (const st of [10, 20, 25, 50, 100, 250, 500, 1000, 2000]) if (span / st <= 5) return st; return 5000; }
   // bar path with a rounded data end (radius 4) and a square base on the baseline
@@ -104,19 +150,20 @@
     rows.forEach((r) => { if (r.has) { vals.push(o.bar(r) + (o.bar2 ? o.bar2(r) : 0)); if (o.line) { const v = o.line(r); if (v != null) vals.push(v); } } });
     if (o.ref != null) vals.push(o.ref);
     if (vals.length) (o.refs || []).forEach((f) => rows.forEach((r) => { const v = f.at(r); if (v != null) vals.push(v); }));
-    if (!vals.length) { $(svgId).innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Noch keine Einträge in diesem Zeitraum</text>`; return; }
+    if (!vals.length) { delete cursors[svgId]; attachCursor(svgId); $(svgId).innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Noch keine Einträge in diesem Zeitraum</text>`; return; }
     let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
     const step = niceStep(hi - lo || 100);
     lo = Math.floor(lo / step) * step; hi = Math.ceil(hi * 1.05 / step) * step; if (hi === lo) hi = lo + step;
     L = Math.max(L, Math.max(fmt(lo).length, fmt(hi).length) * 11 + 10); // wide labels like "−2.500" need more room
-    const n = rows.length, band = (W - L - R) / n;
+    // in the free view the first and last day can be cut by the edge
+    const n = view ? (view.b - view.a) / DAY : rows.length, off = view ? (view.a - toUTC(rows[0].date)) / DAY : 0, band = (W - L - R) / n, x00 = L - off * band;
     const bw = Math.max(2, Math.min(28, band - 2));
-    const X = (i) => L + i * band + (band - bw) / 2, XC = (i) => L + i * band + band / 2;
+    const X = (i) => x00 + i * band + (band - bw) / 2, XC = (i) => x00 + i * band + band / 2, inside = (i) => XC(i) >= L && XC(i) <= W - R;
     const Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
     let g = "";
     for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${Y(v) + 5}" text-anchor="end">${fmt(v)}</text>`;
     const every = Math.ceil(n / 7);
-    g += xLabels(rows.map((r, i) => (n - 1 - i) % every === 0 ? [XC(i), dm(r.date).slice(0, 6)] : null).filter(Boolean), H - 6, L, W, R);
+    g += xLabels(rows.map((r, i) => (view ? inside(i) && Math.round(toUTC(r.date) / DAY) % every === 0 : (n - 1 - i) % every === 0) ? [XC(i), dm(r.date).slice(0, 6)] : null).filter(Boolean), H - 6, L, W, R);
     let marks = "";
     rows.forEach((r, i) => {
       if (!r.has) return;
@@ -125,7 +172,7 @@
       else marks += `<path d="${barPath(X(i), bw, Y(0), Y(a))}" fill="${o.barColor(r)}"/>`;
     });
     // goals that can change from day to day: a dashed segment across each day's band
-    (o.refs || []).forEach((f) => rows.forEach((r, i) => { const v = f.at(r); if (v != null) marks += `<line x1="${L + i * band}" x2="${L + (i + 1) * band}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--chart-goal)" stroke-width="2" stroke-dasharray="${f.dash}"${f.faint ? ' stroke-opacity=".55"' : ""}/>`; }));
+    (o.refs || []).forEach((f) => rows.forEach((r, i) => { const v = f.at(r); if (v != null) marks += `<line x1="${x00 + i * band}" x2="${x00 + (i + 1) * band}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--chart-goal)" stroke-width="2" stroke-dasharray="${f.dash}"${f.faint ? ' stroke-opacity=".55"' : ""}/>`; }));
     if (lo < 0) marks += `<line x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)" stroke-width="1"/>`;
     if (o.ref != null) marks += `<line x1="${L}" x2="${W - R}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--chart-goal)" stroke-width="2" stroke-dasharray="6 4"/>`;
     if (o.line) {
@@ -137,22 +184,23 @@
         if (n <= 31) sg.forEach((p) => marks += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${o.lineColor}" stroke="var(--surface)" stroke-width="2"/>`);
       });
     }
-    $(svgId).innerHTML = g + marks;
+    $(svgId).innerHTML = g + (view ? `<clipPath id="${svgId}Clip"><rect x="${L}" y="0" width="${W - L - R}" height="${H}"/></clipPath><g clip-path="url(#${svgId}Clip)">${marks}</g>` : marks);
     const idx = {}; rows.forEach((r, i) => { idx[r.date] = i; });
-    cursors[svgId] = { W, L, R, T, B: H - B, xOf: (d) => idx[d] == null ? null : XC(idx[d]),
-      dateAt: (x) => rows[Math.max(0, Math.min(n - 1, Math.floor((x - L) / band)))].date,
+    cursors[svgId] = { W, L, R, T, B: H - B, xOf: (d) => idx[d] == null || !inside(idx[d]) ? null : XC(idx[d]),
+      dateAt: (x) => rows[Math.max(0, Math.min(rows.length - 1, Math.floor((x - x00) / band)))].date,
       note: (d) => { const r = rows[idx[d]]; return !r || !r.has ? "keine Einträge" : r.ev ? "Event" : ""; },
       items: (d) => { const r = rows[idx[d]]; return r && r.has ? o.tags(r).map((t) => ({ ...t, y: Y(t.v) })) : []; } };
     attachCursor(svgId); paintCursor(svgId);
   }
-  function renderDaily() {
+  function renderDaily(see) {
+    histFresh();
     const rows = dailyRows();
-    drawDaily("chEnergy", rows, { bar: (r) => r.kin, barColor: () => "var(--s1)", line: (r) => r.out, lineColor: "var(--s2)", ref: S.kcalTarget,
+    if (!see || see.chEnergy) drawDaily("chEnergy", rows, { bar: (r) => r.kin, barColor: () => "var(--s1)", line: (r) => r.out, lineColor: "var(--s2)", ref: S.kcalTarget,
       tags: (r) => [{ v: r.kin, text: "Aufnahme " + fmt(r5(r.kin)), color: "var(--s1)" }, { v: r.out, text: "Verbrauch " + fmt(r5(r.out)), color: "var(--s2)" }] });
-    drawDaily("chBal", rows, { bar: (r) => r.bal, barColor: (r) => r.bal > 0 ? "var(--bad)" : "var(--good)", line: (r) => r.avg7, lineColor: "var(--fg)",
+    if (!see || see.chBal) drawDaily("chBal", rows, { bar: (r) => r.bal, barColor: (r) => r.bal > 0 ? "var(--bad)" : "var(--good)", line: (r) => r.avg7, lineColor: "var(--fg)",
       tags: (r) => [{ v: r.bal, text: signed(r5(r.bal)) + " kcal", color: r.bal > 0 ? "var(--bad)" : "var(--good)" }].concat(r.avg7 != null ? [{ v: r.avg7, text: "Ø 7 Tage " + signed(r5(r.avg7)), color: "var(--fg)" }] : []) });
-    drawDaily("chProt", rows, { bar: (r) => r.pr, barColor: () => "var(--s1)", ref: S.proteinTarget, tags: (r) => [{ v: r.pr, text: fmt(r.pr) + " g", color: "var(--s1)" }] });
-    drawDaily("chSteps", rows, { bar: (r) => r.inc, barColor: () => "var(--s1)", bar2: (r) => r.flat, bar2Color: "var(--s2)", left: 84, refs: [{ at: (r) => r.goal, dash: "6 4" }, { at: (r) => r.goalMin, dash: "2 4", faint: true }],
+    if (!see || see.chProt) drawDaily("chProt", rows, { bar: (r) => r.pr, barColor: () => "var(--s1)", ref: S.proteinTarget, tags: (r) => [{ v: r.pr, text: fmt(r.pr) + " g", color: "var(--s1)" }] });
+    if (!see || see.chSteps) drawDaily("chSteps", rows, { bar: (r) => r.inc, barColor: () => "var(--s1)", bar2: (r) => r.flat, bar2Color: "var(--s2)", left: 84, refs: [{ at: (r) => r.goal, dash: "6 4" }, { at: (r) => r.goalMin, dash: "2 4", faint: true }],
       tags: (r) => [{ v: r.inc + r.flat, text: fmt(Math.round((r.inc + r.flat) / 100) * 100) + " gesamt", color: "var(--fg)", dot: false }, { v: r.inc, text: fmt(Math.round(r.inc / 100) * 100) + " Steigung", color: "var(--s1)", dot: false }] });
     lastRows = rows; dailyRead();
   }

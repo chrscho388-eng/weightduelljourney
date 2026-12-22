@@ -144,7 +144,7 @@ const groups = [
   check(!(await pg.$$eval("#allWeeks tr.weekrow", (e) => e.some((x) => /^W0/.test(x.textContent)))), "weeks table lists no week before the start");
   check((await pg.$$("#chSteps path")).length >= 2 && (await pg.$$("#chSteps line[stroke-dasharray='2 4']")).length > 0, "steps chart draws bars and goals");
   check(/Schritte, davon/.test(await pg.textContent("#readSteps")), "steps readout shown");
-  // day line: tap sets it in all history charts, dragging moves it, tapping the same day removes it, leaving the tab clears it
+  // day line: tap sets it in all history charts, holding and dragging moves it, tapping the same day removes it, leaving the tab clears it
   await pg.click('#rangeChips [data-range="14"]'); await pg.waitForTimeout(150);
   await pg.$eval("#chEnergy", (e) => e.scrollIntoView({ block: "center" }));
   const eb = await pg.$eval("#chEnergy", (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
@@ -154,9 +154,9 @@ const groups = [
   const c1 = await cur(), d1 = (c1.find((x) => x.startsWith("chEnergy:")) || "").slice(9, 22);
   check(c1.length >= 5 && /chEnergy:[^|]*Aufnahme/.test(c1.join("|")) && /chEnergy:[^|]*Verbrauch/.test(c1.join("|")) && /chart:.*Gewogen/.test(c1.join("|")), "tap shows the day line with values in all history charts (" + c1.length + ")");
   check(/^\S+ \d\d\.\d\d\./.test(await pg.textContent("#readEnergy")) && !(await pg.textContent("#readEnergy")).startsWith("Schnitt"), "readout follows the day line");
-  await pg.mouse.move(...at(0.9)); await pg.mouse.down(); await pg.mouse.move(...at(0.55), { steps: 6 }); await pg.mouse.up(); await pg.waitForTimeout(150);
+  await pg.mouse.move(...at(0.9)); await pg.mouse.down(); await pg.waitForTimeout(450); await pg.mouse.move(...at(0.55), { steps: 6 }); await pg.mouse.up(); await pg.waitForTimeout(150); // 3.102: hold first, a plain drag moves the time range
   const d2 = ((await cur()).find((x) => x.startsWith("chEnergy:")) || "").slice(9, 22);
-  check(d2 && d2 !== d1, `dragging moves the day line (${d1} → ${d2})`);
+  check(d2 && d2 !== d1 && await pg.$eval('#rangeChips [data-range="14"]', (e) => e.classList.contains("on")), `holding and dragging moves the day line (${d1} → ${d2})`);
   await pg.mouse.click(...at(0.55)); await pg.waitForTimeout(150);
   check((await cur()).length === 0 && (await pg.textContent("#readEnergy")).startsWith("Schnitt"), "tapping the same day removes the line");
   await pg.mouse.click(...at(0.3)); await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150); await pg.click("nav.tabs a[data-tab=verlauf]"); await pg.waitForTimeout(150);
@@ -170,6 +170,31 @@ const groups = [
     check(!out.length && inX.every(([, y]) => y >= 10 && y <= 270), `range ${rg}: no label or curve cut off (${out.slice(0, 3).join(", ")})`);
   }
   await pg.click('#rangeChips [data-range="start"]'); await pg.waitForTimeout(150);
+  // 3.102: the goal line ends at the right edge shortly after today (no future goals, no labels after tomorrow)
+  { const last = (await xl()).match(/\d\d\.\d\d\./g).pop(); check(last.slice(3, 5) !== "12" && (last.slice(3, 5) < "11" || last.slice(0, 2) <= "05"), "since start: the axis ends shortly after today (" + last + ")"); }
+  // free view: dragging moves all charts together, two fingers zoom, the chips reset it
+  { const lab = async (id) => (await pg.$$eval(id + " text", (e) => e.map((x) => x.textContent).filter((t) => /^\d\d\.\d\d\.$/.test(t)))).join("|");
+    const on = async () => pg.$$eval("#rangeChips .on", (e) => e.length);
+    await pg.click('#rangeChips [data-range="14"]'); await pg.waitForTimeout(150);
+    const w0 = await lab("#chart"), s0 = await lab("#chSteps");
+    await pg.$eval("#chart", (e) => e.scrollIntoView({ block: "center" }));
+    const cb = await pg.$eval("#chart", (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }), cy = cb.y + cb.h / 2;
+    await pg.mouse.move(cb.x + cb.w * 0.8, cy); await pg.mouse.down(); await pg.mouse.move(cb.x + cb.w * 0.4, cy, { steps: 6 }); await pg.mouse.up(); await pg.waitForTimeout(150);
+    check((await lab("#chart")) !== w0 && (await lab("#chSteps")) !== s0 && (await on()) === 0 && (await cur()).length === 0, "dragging moves the time range of all charts, no chip marked, no day line");
+    await pg.click('#rangeChips [data-range="14"]'); await pg.waitForTimeout(150);
+    check((await lab("#chart")) === w0 && (await lab("#chSteps")) === s0 && (await on()) === 1, "the marked chip resets the free view");
+    // two fingers, sent as pointer events (the mouse has only one)
+    const pinch = async (from, to) => { await pg.$eval("#chart", (svg, [from, to]) => { const r = svg.getBoundingClientRect(), y = r.top + r.height / 2, m = r.left + r.width / 2;
+      const ev = (type, id, x) => svg.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", clientX: x, clientY: y, bubbles: true }));
+      ev("pointerdown", 11, m - from); ev("pointerdown", 12, m + from); ev("pointermove", 11, m - to); ev("pointermove", 12, m + to); ev("pointerup", 11, m - to); ev("pointerup", 12, m + to); }, [from, to]); await pg.waitForTimeout(150); };
+    const span = async () => pg.evaluate(() => { const t = [...document.querySelectorAll("#chart text")].filter((x) => /^\d\d\.\d\d\.$/.test(x.textContent)); const d = (x) => { const [a, b] = x.textContent.split(".").map(Number); return Date.UTC(2026, b - 1, a) / 864e5; }; return (d(t[1]) - d(t[0])) / (t[1].getAttribute("x") - t[0].getAttribute("x")) * 538; });
+    const n0 = await span(); await pinch(40, 60); const n1 = await span(); await pinch(20, 150); const n2 = await span();
+    check(n1 < n0 && n2 >= 6 && n2 < 8.5, "two fingers apart zoom in, down to 7 days (" + [n0, n1, n2].map((x) => x.toFixed(1)).join(" → ") + ")");
+    await pinch(150, 20); await pinch(150, 20); await pinch(150, 20);
+    check((await pg.$$("#chart polyline")).length > 0 && /Mär/.test(await xl()), "two fingers together zoom out to the last goal");
+    await pg.reload(); await pg.waitForTimeout(900); await pg.click("nav.tabs a[data-tab=verlauf]"); await pg.waitForTimeout(150);
+    check((await on()) === 1 && (await lab("#chart")) === w0, "the free view is not stored, the last chip is");
+    await pg.click('#rangeChips [data-range="start"]'); await pg.waitForTimeout(150); }
   // notes and questions from Claude's check: Heute shows only a hint, the list with the answer field is in the week tab
   await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
   check((await pg.textContent("#qaList")).includes("1 Rückfrage offen") && !(await pg.textContent("#qaList")).includes("Waren es"), "Heute shows only a hint for an open question");

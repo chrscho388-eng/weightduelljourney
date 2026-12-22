@@ -29,7 +29,11 @@
     });
     $("goalTable").innerHTML = g + "</tbody>";
 
-    // chart
+    renderWeightChart();
+  }
+  function renderWeightChart() {
+    histFresh();
+    const MS = milestones(), weights = weighIns();
     if (MS.length < 2) { $("chart").innerHTML = ""; return; }
     const W = 600, H = 300, R = 16, T = 16, B = 36;
     let L = 46;
@@ -40,18 +44,22 @@
     if (histRange === "start" && xb < addDays(xa, 7)) xb = addDays(xa, 7);
     if (xb > lastMs) xb = lastMs;
     if (xb <= xa) xb = addDays(xa, 7);
-    const x0 = toUTC(xa), x1 = toUTC(xb);
+    if (view) { xa = dateOf(view.a + DAY - 1); xb = dateOf(view.b); } // the full days inside the free view
+    const x0 = view ? view.a : toUTC(xa), x1 = view ? view.b : toUTC(xb);
     const vw = weights.filter((w) => w.date >= xa && w.date <= xb), vm = MS.filter((m) => m.date >= xa && m.date <= xb);
     // expected from balance, starting at start weight
-    let cum = 0; const exp = [[S.startWeightDate, S.startWeight]];
     const end = todayStr();
+    const exp = memo("weight", () => {
+    let cum = 0; const exp = [[S.startWeightDate, S.startWeight]];
     for (let d = addDays(S.startWeightDate, 0); d <= end; d = addDays(d, 1)) {
       const doc = dayDoc(d); if (!hasData(doc)) continue;
       cum += intake(doc) - burn(doc); exp.push([addDays(d, 1), S.startWeight + cum / S.kcalPerKg]);
     }
+    return exp; });
     // the height follows everything drawn in the window (weighed, trend, expected), so no curve leaves the chart
     const trendIn = weights.map((w, i) => [w.date, trendAt(weights, i)]).filter((p) => p[0] >= xa && p[0] <= xb).map((p) => p[1]);
-    const seen = (vw.length ? vw : weights).map((w) => w.weight).concat(vm.map((m) => m.kg), trendIn, exp.filter((p) => p[0] >= xa && p[0] <= xb).map((p) => p[1]), histRange === "goal" ? [S.goalWeight] : []);
+    const inView = (pts) => valsIn(pts, x0, x1);
+    const seen = view ? [weights.map((w) => [w.date, w.weight]), weights.map((w, i) => [w.date, trendAt(weights, i)]), exp, MS.map((m) => [m.date, m.kg])].flatMap(inView) : (vw.length ? vw : weights).map((w) => w.weight).concat(vm.map((m) => m.kg), trendIn, exp.filter((p) => p[0] >= xa && p[0] <= xb).map((p) => p[1]), histRange === "goal" ? [S.goalWeight] : []);
     if (!seen.length) seen.push(S.goalWeight);
     let yMax = Math.ceil(Math.max(...seen) + 0.5), yMin = Math.floor(Math.min(...seen) - 0.5);
     if (yMax - yMin < 2) { yMax += 1; yMin -= 1; }
@@ -74,11 +82,12 @@
     } else {
       const every = Math.max(1, Math.ceil(nd / 6));
       const xl = [];
-      for (let i = 0; i <= nd; i += every) { const s = addDays(xa, i); svg += `<line x1="${X(s)}" x2="${X(s)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 4"/>`; xl.push([X(s), dm(s).slice(0, 6)]); }
+      const ticks = []; if (view) ticks.push(...viewTicks(x0, x1, every)); else for (let i = 0; i <= nd; i += every) ticks.push(addDays(xa, i));
+      for (const s of ticks) { svg += `<line x1="${X(s)}" x2="${X(s)}" y1="${T}" y2="${H - B}" stroke="var(--line)" stroke-width="1" stroke-dasharray="2 4"/>`; xl.push([X(s), dm(s).slice(0, 6)]); }
       svg += xLabels(xl, H - B + 22, L, W, R);
     }
     svg += '<g clip-path="url(#chClip)">';
-    if (histRange === "goal" || S.goalWeight >= yMin) svg += `<line x1="${L}" x2="${W - R}" y1="${Y(S.goalWeight)}" y2="${Y(S.goalWeight)}" stroke="var(--chart-goal)" stroke-width="1" stroke-dasharray="5 4"/>`;
+    if ((histRange === "goal" && !view) || S.goalWeight >= yMin) svg += `<line x1="${L}" x2="${W - R}" y1="${Y(S.goalWeight)}" y2="${Y(S.goalWeight)}" stroke="var(--chart-goal)" stroke-width="1" stroke-dasharray="5 4"/>`;
     svg += `<polyline fill="none" stroke="var(--chart-goal)" stroke-width="2" clip-path="url(#chGoal)" points="${MS.map((m) => X(m.date) + "," + Y(m.kg)).join(" ")}"/>`;
     MS.slice(1).filter((m) => m.date >= xa && m.date <= xb).forEach((m) => svg += `<circle cx="${X(m.date)}" cy="${Y(m.kg)}" r="3" fill="var(--chart-goal)"/>`);
     if (exp.length > 1) svg += `<polyline fill="none" stroke="var(--warn)" stroke-width="2" stroke-dasharray="6 4" points="${exp.map(([d, k]) => X(d) + "," + Y(k)).join(" ")}"/>`;
@@ -87,13 +96,13 @@
       weights.forEach((w, i) => svg += `<circle cx="${X(w.date)}" cy="${Y(w.weight)}" r="${i === weights.length - 1 ? 5 : 3.5}" fill="var(--accent)" stroke="var(--surface)" stroke-width="1.5"/>`);
       if (weights.length > 1) svg += `<polyline fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" points="${weights.map((w, i) => X(w.date) + "," + Y(trendAt(weights, i))).join(" ")}"/>`;
       const lw = weights[weights.length - 1];
-      svg += `<text class="lastlbl" x="${Math.min(X(lw.date) + 10, W - R - 60)}" y="${Y(lw.weight) - 8}" style="fill:var(--fg)">${fmtW(lw.weight)}</text>`;
+      if (!view || (toUTC(lw.date) >= x0 && toUTC(lw.date) <= x1)) svg += `<text class="lastlbl" x="${Math.min(X(lw.date) + 10, W - R - 60)}" y="${Y(lw.weight) + (Y(lw.weight) + 24 <= H - B ? 22 : -8)}" style="fill:var(--fg);stroke:var(--surface);stroke-width:4px;paint-order:stroke">${fmtW(lw.weight)}</text>`;
     }
     $("chart").innerHTML = svg + "</g>";
     const wTag = (d) => { const w = stepAt(weights.map((x) => [x.date, x.weight]), d); return w ? { y: Y(w[1]), text: `Gewogen ${fmtW(w[1])} kg${w[0] !== d ? ` (${WD[weekday(w[0])]} ${dm(w[0])})` : ""}`, color: "var(--accent)", dot: w[0] === d } : null; };
     const msAt = (d) => { for (let i = 1; i < MS.length; i++) if (d <= MS[i].date) { const a = MS[i - 1], b = MS[i], f = (toUTC(d) - toUTC(a.date)) / (toUTC(b.date) - toUTC(a.date)); return d < a.date ? null : a.kg + (b.kg - a.kg) * f; } return null; };
     cursors.chart = { W, L, R, T, B: H - B, xOf: (d) => d >= xa && d <= xb ? X(d) : null,
-      dateAt: (x) => { const d = addDays(xa, Math.round((x - L) / (W - L - R) * nd)); return d < xa ? xa : d > xb ? xb : d; },
+      dateAt: (x) => { const d = view ? dateOf(x0 + (x - L) / (W - L - R) * (x1 - x0) + DAY / 2) : addDays(xa, Math.round((x - L) / (W - L - R) * nd)); return d < xa ? xa : d > xb ? xb : d; },
       items: (d) => { const e = stepAt(exp, d), z = msAt(d); return [wTag(d), e && d <= addDays(end, 1) ? { y: Y(e[1]), text: `Erwartet ${fmt(e[1], 1)} kg`, color: "var(--warn)" } : null, z != null ? { y: Y(z), text: `Spätestens-Ziel ${fmt(z, 1)} kg`, color: "var(--chart-goal)", dot: false } : null]; } };
     attachCursor("chart"); paintCursor("chart");
   }

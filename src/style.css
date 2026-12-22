@@ -227,6 +227,7 @@ tr.weekrow:hover td { background: var(--accent-soft); }
 .chart text.curhead { fill: var(--fg); font-weight: 600; font-size: 16px; }
 .chart text.curtxt { fill: var(--fg); font-size: 16px; }
 .chart.has-cur .lastlbl { display: none; }
+.chart.cursorable * { pointer-events: none; } /* touches stay with the chart itself while its content is redrawn */
 .chart.cursorable { touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
 .ctitle { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .ctitle h3 { margin: 0 0 6px; }
