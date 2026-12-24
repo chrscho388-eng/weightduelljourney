@@ -2,4 +2,6 @@
 <!-- Day/night theme: the WebView reports prefers-color-scheme from the app theme (targetSdk 33+), so "Automatisch" follows the phone. -->
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="WidgetLight"><item name="android:visibility">visible</item></style>
+    <style name="WidgetDark"><item name="android:visibility">gone</item></style>
 </resources>
