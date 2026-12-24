@@ -35,6 +35,7 @@
         if (hasProfile) { renderDay(); renderWeek(); renderHistory(); renderInsights(); renderExpChart(); renderDaily(); renderPlan(); }
         if (!rerender) break;
       }
+      reportWidget();
     } finally { rendering = false; }
   }
   // for data that arrives from the store (snapshots of profile, days, plans come one after the other): one render for all of them

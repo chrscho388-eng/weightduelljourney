@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
      * Version of the native shell (Java code, bridge, manifest). Raise it whenever something here changes:
      * releases with a higher number need a real APK install; all others only swap the page (no installer).
      */
-    static final int NATIVE = 8;
+    static final int NATIVE = 9;
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
@@ -439,6 +439,12 @@ public class MainActivity extends Activity {
             if (weighed) e.putString("weighed", date);
             if (steps) e.putString("steps", date);
             e.apply();
+        }
+
+        /** Numbers for the home screen widget as JSON, see WidgetDrawing. */
+        @JavascriptInterface
+        public void widgetData(String json) {
+            WeightWidget.store(MainActivity.this, json);
         }
 
         /**

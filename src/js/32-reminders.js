@@ -25,3 +25,14 @@
     const key = t + w + st; if (key === dayStateLast) return; dayStateLast = key;
     try { A.dayState(t, w, st); } catch (e) {}
   }
+  // numbers for the home screen widget of the Android app: today plus the balance of each day of the running week (same values as Heute and Woche)
+  let widgetLast = "";
+  function reportWidget() {
+    const A = window.WeightplanAndroid;
+    if (!A || typeof A.widgetData !== "function" || !daysLoaded || !hasProfile) return;
+    const t = todayStr(), d = dayDoc(t), mon = wkStart(t), week = [];
+    for (let i = 0; i < 7; i++) { const x = addDays(mon, i), doc = dayDoc(x); week.push({ d: x, l: WD[weekday(x)], bal: x <= t && hasData(doc) ? intake(doc) - burn(doc) : null }); }
+    const o = { date: t, kin: Math.round(intake(d)), out: burn(d), target: d.event ? S.eventKcal : S.kcalTarget, std: S.kcalTarget, days: week };
+    const key = JSON.stringify(o); if (key === widgetLast) return; widgetLast = key;
+    try { A.widgetData(JSON.stringify({ ...o, at: Date.now() })); } catch (e) {}
+  }

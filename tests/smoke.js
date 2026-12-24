@@ -622,7 +622,7 @@ const groups = [
   await pg.click("nav.tabs a[data-tab=heute]"); await pg.waitForTimeout(150);
   check(/optimal 250 g/.test(await pg.textContent("#gProtOf")) && await pg.isVisible("#gProtOpt"), "protein optimum shown next to the target");
   // real app: update check through the Android bridge
-  await pg.addInitScript(() => { window.__installed = 0; window.WeightplanAndroid = { getVersion: () => "3.40", saveFile: () => "", checkUpdate: () => setTimeout(() => window.__wpUpdate("available", "3.99"), 50), setReminders: (j) => { window.__rem = j; }, dayState: (d, w, st) => { window.__day = [d, w, st]; }, installUpdate: () => { window.__installed++; setTimeout(() => window.__wpUpdate("progress", "50"), 10); } }; });
+  await pg.addInitScript(() => { window.__installed = 0; window.WeightplanAndroid = { getVersion: () => "3.40", saveFile: () => "", checkUpdate: () => setTimeout(() => window.__wpUpdate("available", "3.99"), 50), setReminders: (j) => { window.__rem = j; }, dayState: (d, w, st) => { window.__day = [d, w, st]; }, widgetData: (j) => { window.__widget = j; }, installUpdate: () => { window.__installed++; setTimeout(() => window.__wpUpdate("progress", "50"), 10); } }; });
   await pg.evaluate(() => localStorage.removeItem("kurs:updLast")); await pg.reload(); await pg.waitForTimeout(3200);
   check(await pg.isVisible("#updBanner") && /3\.99/.test(await pg.textContent("#updText")), "update banner shown when a newer release exists");
   await pg.click("#updInstall"); await pg.waitForTimeout(1500);
@@ -637,6 +637,10 @@ const groups = [
   const rem = JSON.parse(await pg.evaluate(() => window.__rem || "{}"));
   check(rem.steps && rem.steps.on === true && rem.steps.time === "21:15" && rem.weigh && rem.weigh.on === false, "reminder settings sent to the app");
   check(JSON.stringify(await pg.evaluate(() => window.__day)) === JSON.stringify(["2026-11-04", false, false]), "today's state reported to the app");
+  // 3.103: the home screen widget gets the numbers that Heute shows, one entry per day of the balance week, future days empty
+  { const wd = JSON.parse(await pg.evaluate(() => window.__widget || "{}")), de = (n) => n.toLocaleString("de-DE"), bt = await pg.textContent("#balanceRow"), tod = (wd.days || []).findIndex((x) => x.d === "2026-11-04");
+    check(wd.date === "2026-11-04" && de(wd.kin) === (await pg.textContent("#gKcal")) && bt.includes("Verbrauch gesamt" + de(wd.out) + " kcal") && wd.at > 0, "widget gets today's numbers (" + wd.kin + " / " + wd.out + ")");
+    check((wd.days || []).length === 7 && tod >= 0 && wd.days[tod].bal === wd.kin - wd.out && wd.days[tod].l === "Mi" && wd.days.slice(tod + 1).every((x) => x.bal === null), "widget gets the week, future days empty (" + (wd.days || []).map((x) => x.l + ":" + x.bal).join(" ") + ")"); }
   check(await pg.isVisible("#updBanner") && /3\.99 ist verfügbar/.test(await pg.textContent("#updStatus")), "manual check in the profile shows the update");
   await pg.evaluate(() => { window.__reloaded = 0; window.WeightplanAndroid.reloadPage = () => { window.__reloaded++; }; window.__wpUpdate("page", "3.98"); }); await pg.waitForTimeout(100);
   check(/3\.98 ist geladen/.test(await pg.textContent("#updText")) && (await pg.textContent("#updInstall")) === "Jetzt neu laden", "page-only update offers a reload instead of an install");

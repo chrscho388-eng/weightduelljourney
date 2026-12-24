@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar" />
+    <style name="WidgetLight"><item name="android:visibility">gone</item></style>
+    <style name="WidgetDark"><item name="android:visibility">visible</item></style>
 </resources>
