@@ -11,7 +11,10 @@ adb shell dumpsys jobscheduler | grep -A12 "WidgetSync" | head -40 > probe-out/j
 adb shell am force-stop $P; adb shell am start -W -n $P/.WidgetProbe --ez seed true; sleep 12
 adb shell am start -W -n $P/.WidgetProbe; adb shell am start -n $P/.WidgetProbe -f 0x10008000; sleep 6
 adb shell cmd jobscheduler run -f $P 41; sleep 20; data > probe-out/d1.txt
-adb shell input tap 965 172; sleep 15; data > probe-out/d2.txt; adb exec-out screencap -p > probe-out/sync.png
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml > probe-out/ui.xml
+B=$(grep -o 'content-desc="Aktualisieren"[^>]*bounds="[^"]*"' probe-out/ui.xml | head -1 | grep -o '\[[0-9,]*\]\[[0-9,]*\]'); read X1 Y1 X2 Y2 <<< "$(echo "$B" | tr -c '0-9' ' ')"
+echo "::notice::Symbol bei $B"
+adb shell input tap $(( (X1 + X2) / 2 )) $(( (Y1 + Y2) / 2 )); sleep 15; data > probe-out/d2.txt; adb exec-out screencap -p > probe-out/sync.png
 adb logcat -d -s PROBE:* AndroidRuntime:* AppWidgetHostView:* chromium:* | tee probe-out/log.txt
 # the run fails when the widget was not bound, could not be shown, or its colours are missing in a picture
 trap 'echo "::error::Zeile $LINENO: $BASH_COMMAND | $(grep -A6 "FATAL\|PROBE\|inflating" probe-out/log.txt | cut -c1-160 | head -9 | tr "\n" "~")"' ERR
