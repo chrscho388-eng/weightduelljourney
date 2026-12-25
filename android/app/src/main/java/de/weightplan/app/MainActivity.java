@@ -3,6 +3,7 @@ package de.weightplan.app;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -42,7 +43,7 @@ import java.nio.charset.StandardCharsets;
  */
 public class MainActivity extends Activity {
 
-    private static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
+    static final String START_URL = "https://appassets.androidplatform.net/assets/index.html";
     private static final int FILE_CHOOSER_REQUEST = 1;
     private static final String APK_URL = "https://github.com/chrscho388-eng/weightduelljourney/releases/download/latest/Weightplan.apk";
     private static final String UPDATE_JSON = "https://github.com/chrscho388-eng/weightduelljourney/releases/download/latest/update.json";
@@ -51,7 +52,7 @@ public class MainActivity extends Activity {
      * Version of the native shell (Java code, bridge, manifest). Raise it whenever something here changes:
      * releases with a higher number need a real APK install; all others only swap the page (no installer).
      */
-    static final int NATIVE = 9;
+    static final int NATIVE = 10;
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
@@ -60,9 +61,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
-                .build();
+        final WebViewAssetLoader assetLoader = assetLoader(this);
 
         webView = new WebView(this);
         setContentView(webView);
@@ -78,15 +77,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                Uri u = request.getUrl();
-                // a newer page downloaded from the release replaces the bundled one
-                if ("appassets.androidplatform.net".equals(u.getHost()) && "/assets/index.html".equals(u.getPath()) && pageActive()) {
-                    try {
-                        return new WebResourceResponse("text/html", "utf-8", new java.io.FileInputStream(pageFile()));
-                    } catch (Exception ignored) {
-                    }
-                }
-                return assetLoader.shouldInterceptRequest(u);
+                return pageResponse(MainActivity.this, assetLoader, request.getUrl());
             }
 
             @Override
@@ -260,21 +251,37 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> webView.evaluateJavascript("window.__wpUpdate && window.__wpUpdate(" + JSONObject.quote(kind) + "," + JSONObject.quote(value) + ")", null));
     }
 
-    private File pageFile() {
-        return new File(new File(getFilesDir(), "web"), "index.html");
+    static WebViewAssetLoader assetLoader(Context ctx) {
+        return new WebViewAssetLoader.Builder().addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(ctx)).build();
     }
 
-    private int pageBuild() {
-        return getSharedPreferences("app", MODE_PRIVATE).getInt("pageBuild", 0);
+    /** The page for a request; also used by the unseen page of the widget (WidgetSync). */
+    static WebResourceResponse pageResponse(Context ctx, WebViewAssetLoader loader, Uri u) {
+        // a newer page downloaded from the release replaces the bundled one
+        if ("appassets.androidplatform.net".equals(u.getHost()) && "/assets/index.html".equals(u.getPath()) && pageActive(ctx)) {
+            try {
+                return new WebResourceResponse("text/html", "utf-8", new java.io.FileInputStream(pageFile(ctx)));
+            } catch (Exception ignored) {
+            }
+        }
+        return loader.shouldInterceptRequest(u);
+    }
+
+    private static File pageFile(Context ctx) {
+        return new File(new File(ctx.getFilesDir(), "web"), "index.html");
+    }
+
+    private static int pageBuild(Context ctx) {
+        return ctx.getSharedPreferences("app", MODE_PRIVATE).getInt("pageBuild", 0);
     }
 
     /** The downloaded page counts only while it is newer than the page inside the installed APK. */
-    private boolean pageActive() {
-        return pageBuild() > ownBuild() && pageFile().exists();
+    private static boolean pageActive(Context ctx) {
+        return pageBuild(ctx) > ownBuild(ctx) && pageFile(ctx).exists();
     }
 
     private int currentBuild() {
-        return pageActive() ? pageBuild() : ownBuild();
+        return pageActive(this) ? pageBuild(this) : ownBuild(this);
     }
 
     private static String readAll(HttpURLConnection c) throws Exception {
@@ -291,11 +298,11 @@ public class MainActivity extends Activity {
             String html = readAll(c);
             // only a complete page: the script block has to be closed
             if (html.lastIndexOf("</script>") < html.lastIndexOf("<script>") || html.length() < 10000) return false;
-            File dir = pageFile().getParentFile();
+            File dir = pageFile(this).getParentFile();
             if (!dir.exists() && !dir.mkdirs()) return false;
             File tmp = new File(dir, "index.tmp");
             try (OutputStream out = new FileOutputStream(tmp)) { out.write(html.getBytes(StandardCharsets.UTF_8)); }
-            if (!tmp.renameTo(pageFile())) return false;
+            if (!tmp.renameTo(pageFile(this))) return false;
             getSharedPreferences("app", MODE_PRIVATE).edit().putInt("pageBuild", build).apply();
             return true;
         } catch (Exception e) {
@@ -303,9 +310,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    private int ownBuild() {
+    private static int ownBuild(Context ctx) {
         try {
-            String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            String v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName;
             return Integer.parseInt(v.substring(v.indexOf('.') + 1));
         } catch (Exception e) {
             return 0;

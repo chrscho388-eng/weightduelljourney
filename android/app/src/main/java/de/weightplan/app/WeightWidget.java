@@ -15,14 +15,27 @@ import org.json.JSONObject;
 
 /**
  * Home screen widget (6x2 cells, resizable). The page sends its numbers through the bridge (widgetData);
- * the widget draws the last ones. The system also calls onUpdate every 30 minutes, so a new day shows without the app.
+ * the widget draws the last ones. WidgetSync fetches fresh numbers about every 30 minutes and on a tap on the symbol.
+ * The system also calls onUpdate every 30 minutes, so a new day shows even without a connection.
  */
 public class WeightWidget extends AppWidgetProvider {
     private static final String PREFS = "widget";
+    private static final String REFRESH = "de.weightplan.app.WIDGET_REFRESH";
+    /** A refresh is running: the widget says so instead of the time. */
+    private static volatile boolean busy;
 
     /** New numbers from the page: store them and redraw all placed widgets. */
     static void store(Context ctx, String json) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("data", json).apply();
+        redraw(ctx);
+    }
+
+    static void busy(Context ctx, boolean on) {
+        busy = on;
+        redraw(ctx);
+    }
+
+    private static void redraw(Context ctx) {
         AppWidgetManager m = AppWidgetManager.getInstance(ctx);
         if (m == null) return;
         for (int id : m.getAppWidgetIds(new ComponentName(ctx, WeightWidget.class))) show(ctx, m, id);
@@ -31,6 +44,18 @@ public class WeightWidget extends AppWidgetProvider {
     @Override
     public void onUpdate(Context ctx, AppWidgetManager m, int[] ids) {
         for (int id : ids) show(ctx, m, id);
+        WidgetSync.schedule(ctx);
+    }
+
+    @Override
+    public void onDisabled(Context ctx) {
+        WidgetSync.cancel(ctx); // the last widget was removed
+    }
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        if (!REFRESH.equals(intent.getAction())) { super.onReceive(ctx, intent); return; }
+        if (WidgetSync.now(ctx)) busy(ctx, true);
     }
 
     @Override
@@ -52,6 +77,8 @@ public class WeightWidget extends AppWidgetProvider {
         v.setImageViewBitmap(R.id.widget_dark, picture(ctx, w, h, data, true));
         Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
         if (open != null) v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        Intent fresh = new Intent(ctx, WeightWidget.class).setAction(REFRESH);
+        v.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(ctx, 1, fresh, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         m.updateAppWidget(id, v);
     }
 
@@ -61,7 +88,7 @@ public class WeightWidget extends AppWidgetProvider {
         Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
         c.scale(k, k);
-        WidgetDrawing.draw(c, w, h, data, ReminderReceiver.today(), dark);
+        WidgetDrawing.draw(c, w, h, data, ReminderReceiver.today(), dark, busy);
         return b;
     }
 }

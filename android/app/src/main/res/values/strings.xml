@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Weightplan</string>
-    <string name="widget_about">Heute gegessen, Verbrauch und die Bilanz der Woche</string>
+    <string name="widget_about">Heute übrige kcal, Schritte, Verbrauch und die Bilanz der Woche</string>
+    <string name="widget_refresh">Aktualisieren</string>
 </resources>

@@ -1,0 +1,297 @@
+{
+ "profile": {
+  "name": "Test",
+  "sex": "m",
+  "age": 35,
+  "heightCm": 180,
+  "startWeight": 90,
+  "startWeightDate": "2026-10-27",
+  "startDate": "2026-10-26",
+  "goalWeight": 80,
+  "goalDate": "2027-03-30",
+  "kcalTarget": 2000,
+  "proteinTarget": 160,
+  "inclinePct": 9,
+  "speedKmh": 3.5,
+  "baseKcal": 2200,
+  "flatFactor": 0.036,
+  "inclineFactor": 0.07,
+  "eventKcal": 3000,
+  "kcalPerKg": 7000,
+  "favorites": [
+   {
+    "label": "Skyr mit Beeren",
+    "kcal": 210,
+    "protein": 28
+   }
+  ],
+  "stepGoals": [
+   {
+    "from": "2026-10-26",
+    "steps": 18000,
+    "min": 13000
+   }
+  ],
+  "updatedAt": "2026-10-27T08:00:00.000Z",
+  "coffee": {
+   "since": "2026-10-28",
+   "kcal": 95,
+   "protein": 5,
+   "perType": {
+    "HO": 1,
+    "Büro": 3,
+    "WE": 1,
+    "Frei": 1
+   },
+   "byType": {
+    "Büro": {
+     "kcal": 47.5,
+     "protein": 2.5,
+     "label": "Cappuccino (Firma)"
+    }
+   }
+  }
+ },
+ "profile/days/2026-10-27": {
+  "date": "2026-10-27",
+  "dayType": "HO",
+  "weight": 90,
+  "inclineSteps": 13000,
+  "flatSteps": 1000,
+  "meals": [
+   {
+    "id": "a",
+    "label": "Skyr mit Beeren",
+    "kcal": 210,
+    "protein": 28
+   },
+   {
+    "id": "b",
+    "label": "Hähnchen mit Reis",
+    "kcal": 800,
+    "protein": 60
+   }
+  ],
+  "updatedAt": "2026-10-27T20:00:00.000Z"
+ },
+ "profile/days/2026-11-03": {
+  "date": "2026-11-03",
+  "dayType": "Büro",
+  "weight": 89.2,
+  "meals": [
+   {
+    "id": "c",
+    "label": "Kantine",
+    "kcal": 800,
+    "protein": 45,
+    "qa": {
+     "note": "Menge plausibel, Wert gelassen.",
+     "q": "Waren es eher 55 g?",
+     "at": "2026-11-03T20:00:00.000Z"
+    }
+   }
+  ],
+  "updatedAt": "2026-11-03T20:00:00.000Z",
+  "flatSteps": 6500,
+  "inclineSteps": 7000
+ },
+ "profile/plans/2026-11-02": {
+  "note": "Testplan",
+  "updatedAt": "2026-11-01T08:00:00.000Z",
+  "swaps": [],
+  "days": [
+   {
+    "date": "2026-11-03",
+    "type": "HO",
+    "meals": [
+     {
+      "slot": "Nachtisch",
+      "name": "Skyr",
+      "detail": "250 g Skyr",
+      "kcal": 160,
+      "protein": 27,
+      "cook": false
+     },
+     {
+      "slot": "Abend",
+      "name": "Linsensuppe",
+      "detail": "200 g Linsen",
+      "kcal": 500,
+      "protein": 30,
+      "cook": true,
+      "recipe": {
+       "servings": "1 Portion",
+       "minutes": 30,
+       "ingredients": [
+        {
+         "amount": "200 g",
+         "item": "Berglinsen"
+        }
+       ],
+       "steps": [
+        "Kochen."
+       ],
+       "tip": ""
+      }
+     }
+    ]
+   },
+   {
+    "date": "2026-11-04",
+    "type": "HO",
+    "meals": [
+     {
+      "slot": "Frühstück",
+      "name": "Joghurt mit Whey",
+      "detail": "250 g griech. Joghurt 10 %, 60 g Whey, 100 g Beeren",
+      "kcal": 580,
+      "protein": 59,
+      "cook": false
+     },
+     {
+      "slot": "Abend",
+      "name": "Reispfanne",
+      "detail": "250 g Hähnchenbrust, 80 g Reis, 250 g Paprika, 15 g Öl",
+      "kcal": 800,
+      "protein": 65,
+      "cook": true,
+      "recipe": {
+       "servings": "1 Portion",
+       "minutes": 20,
+       "ingredients": [
+        {
+         "amount": "250 g",
+         "item": "Hähnchenbrust"
+        },
+        {
+         "amount": "80 g",
+         "item": "Reis (roh)"
+        },
+        {
+         "amount": "250 g",
+         "item": "Paprika, in Streifen"
+        },
+        {
+         "amount": "15 g",
+         "item": "Öl"
+        },
+        {
+         "amount": "1 Prise",
+         "item": "Salz, Pfeffer"
+        }
+       ],
+       "steps": [
+        "Braten"
+       ],
+       "tip": ""
+      }
+     },
+     {
+      "slot": "Mittag",
+      "name": "Kantine",
+      "detail": "geschätzt",
+      "kcal": 800,
+      "protein": 45,
+      "cook": false
+     }
+    ]
+   },
+   {
+    "date": "2026-11-05",
+    "type": "Büro",
+    "info": "",
+    "meals": [
+     {
+      "slot": "Mittag (Kantine)",
+      "name": "Gemüsesuppe, Buffetsalat",
+      "detail": "1 Schöpfer Gemüsesuppe (ca. 250 ml), 1 kleine Schüssel Buffetsalat (Kartoffel- oder Bohnensalat)",
+      "kcal": 600,
+      "protein": 25,
+      "cook": false
+     },
+     {
+      "slot": "Abend",
+      "name": "Omelett",
+      "detail": "1 Ei, 250 g Eiklar; dazu Skyr (250 g Skyr); dazu Whey-Shake (30 g Whey in Wasser)",
+      "kcal": 500,
+      "protein": 80,
+      "cook": false
+     },
+     {
+      "slot": "Mittag",
+      "name": "Hähnchen-Nudeln",
+      "detail": "250 g Hähnchenbrust, 100 g Nudeln",
+      "kcal": 300,
+      "protein": 30,
+      "cook": true,
+      "recipe": {
+       "servings": "1 Portion",
+       "minutes": 20,
+       "ingredients": [
+        {
+         "amount": "250 g",
+         "item": "Gegrillte Hähnchenbrust"
+        },
+        {
+         "amount": "½",
+         "item": "Limette, Saft"
+        },
+        {
+         "amount": "",
+         "item": "Limettensaft"
+        },
+        {
+         "amount": "150 g",
+         "item": "Bohnen (Rest von letzter Woche)"
+        },
+        {
+         "amount": "40 g",
+         "item": "Schmand",
+         "have": true
+        },
+        {
+         "amount": "15 g",
+         "item": "Öl"
+        },
+        {
+         "amount": "",
+         "item": "Salz"
+        }
+       ],
+       "steps": [
+        "Alles mischen."
+       ],
+       "tip": ""
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "profile/days/2026-11-04": {
+  "date": "2026-11-04",
+  "dayType": "HO",
+  "meals": [
+   {
+    "id": "m1",
+    "label": "Frühstück vorhanden",
+    "kcal": 500,
+    "protein": 40
+   }
+  ],
+  "updatedAt": "2026-11-04T08:00:00.000Z"
+ },
+ "profile/days/2026-10-25": {
+  "date": "2026-10-25",
+  "dayType": "WE",
+  "meals": [
+   {
+    "id": "v1",
+    "label": "Vorstart-Snack",
+    "kcal": 300,
+    "protein": 5
+   }
+  ],
+  "updatedAt": "2026-10-25T20:00:00.000Z"
+ }
+}
