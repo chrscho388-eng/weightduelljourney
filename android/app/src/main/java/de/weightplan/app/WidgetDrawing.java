@@ -14,9 +14,9 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Draws the content of the home screen widget: today's numbers on the left, one balance bar per day of the
+ * Draws the content of the home screen widget: ring with today's kcal and the steps on the left, one balance bar per day of the
  * balance week on the right. Everything is in dp; the caller scales the canvas.
- * Data (from the page): {"date","at","kin","out","target","std","days":[{"d":"2026-12-22","l":"Di","bal":-900 or null}, ... 7]}.
+ * Data (from the page): {"date","at","kin","out","target","std","steps","goal","days":[{"d":"2026-12-22","l":"Di","bal":-900 or null}, ... 7]}.
  */
 final class WidgetDrawing {
     private static final Typeface BOLD = Typeface.create("sans-serif-condensed", Typeface.BOLD);
@@ -24,7 +24,7 @@ final class WidgetDrawing {
 
     private final Canvas c;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int fg, muted, line, good, bad;
+    private final int fg, muted, line, good, bad, walk;
 
     private WidgetDrawing(Canvas c, boolean dark) {
         this.c = c;
@@ -32,49 +32,79 @@ final class WidgetDrawing {
         muted = dark ? 0xFF9AA59D : 0xFF5F6A62;
         line = dark ? 0xFF323A35 : 0xFFDCDFD5;
         good = dark ? 0xFF6CC296 : 0xFF2E6A4E;
+        walk = dark ? 0xFFF0A35E : 0xFFC8731F;
         bad = dark ? 0xFFF08A7E : 0xFFB42318;
     }
 
-    static void draw(Canvas c, float w, float h, JSONObject data, String today, boolean dark) {
-        new WidgetDrawing(c, dark).all(w, h, data, today);
+    static void draw(Canvas c, float w, float h, JSONObject data, String today, boolean dark, boolean busy) {
+        new WidgetDrawing(c, dark).all(w, h, data, today, busy);
     }
 
-    private void all(float w, float h, JSONObject data, String today) {
-        float pad = 14, s = Math.max(.5f, Math.min(1.35f, Math.min((h - 2 * pad) / 116f, w / 230f)));
+    private void all(float w, float h, JSONObject data, String today, boolean busy) {
+        float pad = 14, iw = w - 2 * pad, gap = Math.min(20, w * .05f);
         if (data == null) {
-            text("Weightplan einmal öffnen,", pad, h / 2 - 3, 14, fg, TEXT, Paint.Align.LEFT, w - 2 * pad);
-            text("dann erscheinen hier deine Werte.", pad, h / 2 + 15, 14, muted, TEXT, Paint.Align.LEFT, w - 2 * pad);
+            refresh(w - pad - 6, pad + 6, 6);
+            text("Weightplan einmal öffnen,", pad, h / 2 - 3, 14, fg, TEXT, Paint.Align.LEFT, iw);
+            text("dann erscheinen hier deine Werte.", pad, h / 2 + 15, 14, muted, TEXT, Paint.Align.LEFT, iw);
             return;
         }
-        float leftW = Math.min(150 * s, (w - 2 * pad) * .44f), gap = Math.min(22, w * .05f);
-        today(pad, pad, leftW, h - 2 * pad, s, data, today);
-        week(pad + leftW + gap, pad, w - pad, h - pad, s, data, today);
+        // full: ring plus "Gegessen" and "Verbrauch" beside it; too narrow for that: only the ring
+        float s = Math.max(.5f, Math.min(1.4f, (h - 2 * pad) / 129f));
+        boolean full = iw >= FULL * s + gap + 130;
+        if (!full) s = Math.max(.4f, Math.min(s, (iw - gap) * .5f / RING));
+        float leftW = (full ? FULL : RING) * s;
+        today(pad, pad + Math.max(0, (h - 2 * pad - 129 * s) / 2), leftW, s, full, data, today);
+        week(pad + leftW + gap, pad, w - pad, h - pad, Math.min(s, 1.25f), data, today, busy);
     }
 
-    private void today(float x, float y, float w, float h, float s, JSONObject o, String today) {
-        // a new day has begun and the app was not opened yet: nothing eaten so far, burn and balance are not known
+    private static final float FULL = 164, RING = 104;
+
+    private void today(float x, float y, float w, float s, boolean full, JSONObject o, String today) {
+        // a new day has begun and nothing came from the app yet: nothing eaten so far, burn and steps are not known
         boolean fresh = today.equals(o.optString("date"));
-        int kin = fresh ? o.optInt("kin") : 0, target = fresh ? o.optInt("target", 2000) : o.optInt("std", 2000), out = o.optInt("out");
-        y += Math.max(0, (h - 116 * s) / 2);
-        text("HEUTE", x, y + 10 * s, 11 * s, muted, BOLD, Paint.Align.LEFT, w * .4f);
-        String at = stamp(o, today); // how old the numbers are
-        if (at != null) text(at, x + w, y + 10 * s, 11 * s, muted, TEXT, Paint.Align.RIGHT, w * .58f);
-        text(num(kin), x, y + 41 * s, 34 * s, fg, BOLD, Paint.Align.LEFT, w);
-        text("von " + num(target) + " kcal", x, y + 57 * s, 13 * s, muted, TEXT, Paint.Align.LEFT, w);
-        float by = y + 65 * s, bh = 6 * s;
+        int kin = fresh ? o.optInt("kin") : 0, target = fresh ? o.optInt("target", 2000) : o.optInt("std", 2000), left = target - kin;
+        int steps = fresh ? o.optInt("steps") : 0, goal = o.optInt("goal");
+        float cx = x + 52 * s, cy = y + 52 * s, r = 47 * s;
+        ring(cx, cy, r, 9 * s, target > 0 ? Math.min(1, kin / (float) target) : 0, left < 0 ? bad : good);
+        text(num(Math.abs(left)), cx, cy + 6 * s, 30 * s, left < 0 ? bad : fg, BOLD, Paint.Align.CENTER, 76 * s);
+        text(left < 0 ? "kcal drüber" : "kcal übrig", cx, cy + 21 * s, 12 * s, muted, TEXT, Paint.Align.CENTER, 74 * s);
+        if (full) {
+            float tx = x + 112 * s, tw = w - 112 * s;
+            text("Gegessen", tx, y + 25 * s, 12 * s, muted, TEXT, Paint.Align.LEFT, tw);
+            text(num(kin), tx, y + 42 * s, 16 * s, fg, BOLD, Paint.Align.LEFT, tw);
+            text("Verbrauch", tx, y + 66 * s, 12 * s, muted, TEXT, Paint.Align.LEFT, tw);
+            text(fresh ? num(o.optInt("out")) : "–", tx, y + 83 * s, 16 * s, fg, BOLD, Paint.Align.LEFT, tw);
+        }
+        // steps with their goal as a bar
+        String count = fresh ? num(steps) : "–", of = full && goal > 0 ? " / " + num(goal) : "";
+        text("Schritte", x, y + 119 * s, 12.5f * s, muted, TEXT, Paint.Align.LEFT, w * .45f);
+        p.setTypeface(TEXT); p.setTextSize(12 * s); float ow = p.measureText(of);
+        text(of, x + w, y + 119 * s, 12 * s, muted, TEXT, Paint.Align.RIGHT, w);
+        text(count, x + w - ow, y + 119 * s, 13 * s, fg, BOLD, Paint.Align.RIGHT, w * .5f);
+        float by = y + 124 * s, bh = 5 * s;
         p.setColor(line); c.drawRoundRect(new RectF(x, by, x + w, by + bh), bh / 2, bh / 2, p);
-        float part = target > 0 ? Math.min(1, kin / (float) target) : 0;
-        if (part > 0) { p.setColor(kin > target ? bad : good); c.drawRoundRect(new RectF(x, by, x + Math.max(bh, w * part), by + bh), bh / 2, bh / 2, p); }
-        row("Verbrauch", fresh ? num(out) : "–", x, y + 92 * s, w, s, fg);
-        row("Bilanz", fresh ? signed(kin - out) : "–", x, y + 111 * s, w, s, !fresh ? fg : kin > out ? bad : good);
+        if (steps > 0 && goal > 0) { p.setColor(walk); c.drawRoundRect(new RectF(x, by, x + Math.max(bh, w * Math.min(1, steps / (float) goal)), by + bh), bh / 2, bh / 2, p); }
     }
 
-    private void row(String label, String value, float x, float y, float w, float s, int color) {
-        text(label, x, y, 13 * s, muted, TEXT, Paint.Align.LEFT, w * .56f);
-        text(value, x + w, y, 15 * s, color, BOLD, Paint.Align.RIGHT, w * .42f);
+    private void ring(float cx, float cy, float r, float width, float part, int color) {
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(width);
+        RectF box = new RectF(cx - r, cy - r, cx + r, cy + r);
+        p.setColor(line); c.drawArc(box, 0, 360, false, p);
+        if (part > 0) { p.setColor(color); c.drawArc(box, -90, 360 * part, false, p); }
+        p.setStyle(Paint.Style.FILL); p.setStrokeCap(Paint.Cap.BUTT);
     }
 
-    private void week(float l, float t, float r, float b, float s, JSONObject o, String today) {
+    /** The refresh symbol: an open circle with an arrow head. */
+    private void refresh(float cx, float cy, float r) {
+        p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(r * .28f); p.setColor(muted);
+        c.drawArc(new RectF(cx - r, cy - r, cx + r, cy + r), 0, 290, false, p);
+        float ax = cx + r * .34f, ay = cy - r * .94f; // end of the arc
+        c.drawLine(ax, ay, ax - r * .15f, ay - r * .6f, p);
+        c.drawLine(ax, ay, ax - r * .55f, ay + r * .4f, p);
+        p.setStyle(Paint.Style.FILL); p.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    private void week(float l, float t, float r, float b, float s, JSONObject o, String today, boolean busy) {
         JSONArray days = o.optJSONArray("days");
         if (days == null || days.length() == 0) return;
         int n = days.length();
@@ -91,9 +121,17 @@ final class WidgetDrawing {
         }
         float w = r - l, band = w / n, fs = 11 * s;
         boolean values = band >= 21;
-        text("WOCHE", l, t + 10 * s, fs, muted, BOLD, Paint.Align.LEFT, w * .4f);
-        String avg = cnt == 0 ? "Ø –" : "Ø " + signed(Math.round(sum / cnt / 5) * 5) + (w > 130 ? " kcal" : "");
-        text(avg, r, t + 10 * s, 13 * s, cnt == 0 ? muted : sum > 0 ? bad : good, BOLD, Paint.Align.RIGHT, w * .58f);
+        // header: title, how old the numbers are, week average, refresh symbol
+        float icon = 6 * Math.min(1.2f, s), rr = r - 2 * icon - 7 * s;
+        refresh(r - icon, t + 6 * s, icon);
+        String avg = "Ø " + (cnt == 0 ? "–" : signed(Math.round(sum / cnt / 5) * 5)), at = busy ? "lädt …" : stamp(o, today);
+        text(avg, rr, t + 10 * s, 13 * s, cnt == 0 ? muted : sum > 0 ? bad : good, BOLD, Paint.Align.RIGHT, (rr - l) * .6f);
+        float rest = rr - l - p.measureText(avg) - 6 * s;
+        p.setTypeface(BOLD); p.setTextSize(fs); float title = p.measureText("WOCHE") + 5 * s;
+        p.setTypeface(TEXT); boolean both = at != null && title + p.measureText(at) <= rest;
+        // narrow: the time matters more than the title
+        if (both || at == null) text("WOCHE", l, t + 10 * s, fs, muted, BOLD, Paint.Align.LEFT, rest);
+        if (at != null) text(at, both ? l + title : l, t + 10 * s, fs, muted, TEXT, Paint.Align.LEFT, rest);
 
         float vs = Math.min(10.5f * s, band * .42f); // one size for all values, so that the longest one fits
         if (values) for (Double x : v) if (x != null) {

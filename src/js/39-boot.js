@@ -4,7 +4,7 @@
   draftRestore(); draftPhotosRestore(); pullNativePhotos();
   try { const p = JSON.parse(lsGet("kurs:pendingEst") || "null"); if (p && Array.isArray(p.items) && p.items.length) { showPreview(p); setStatus("estStatus", "Nicht übernommener Eintrag wiederhergestellt. Prüfen und übernehmen."); } } catch (e) {}
   (async () => {
-    if (STANDALONE && await photoInit()) photoMigrate();
+    if (STANDALONE && !PEEK && await photoInit()) photoMigrate();
     db = await use("db");
     const user = await use("user");
     const id = user ? await user.id() : null;

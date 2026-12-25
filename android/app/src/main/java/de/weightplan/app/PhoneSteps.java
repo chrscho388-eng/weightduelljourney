@@ -132,7 +132,8 @@ final class PhoneSteps {
             String min = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(c.getTime());
             for (Iterator<String> it = days.keys(); it.hasNext(); ) if (it.next().compareTo(min) < 0) it.remove();
             JSONArray log = new JSONArray(log(ctx));
-            log.put(new JSONObject().put("t", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Calendar.getInstance().getTime()))
+            // readings for the widget come every half hour and would push the others out of the log
+            if (!"widget".equals(src)) log.put(new JSONObject().put("t", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Calendar.getInstance().getTime()))
                     .put("day", d).put("n", delta).put("src", src + (restarted && last >= 0 ? ", nach Neustart" : "")));
             JSONArray keep = new JSONArray();
             for (int k = Math.max(0, log.length() - 40); k < log.length(); k++) keep.put(log.get(k));

@@ -25,6 +25,7 @@
   // Phone values are taken over before the pass, so what they save is already shown by it.
   let rendering = false, rerender = false;
   function renderAll() {
+    if (PEEK) { phoneApply(); ensureFixed(todayStr()); reportWidget(); return; } // nobody sees the page, only the numbers count
     if (rendering) { rerender = true; return; }
     rendering = true;
     try {

@@ -879,6 +879,30 @@ const groups = [
   await pg.fill("#mealText", "Offline Eintrag"); await pg.fill("#manKcal", "20"); await pg.fill("#manProt", "1"); await pg.click("#manAdd"); await pg.waitForTimeout(2500);
   check(await pg.evaluate(() => !!localStorage.getItem("kurs:dirtyAt")), "entry stays marked as not uploaded after a failed upload");
   }],
+  ["W-widget-peek", async ({ pg, check }) => {
+    // 3.104: the widget opens the page unseen: it reads GitHub and the phone steps, reports the numbers and writes nothing
+    const calls = [];
+    const remote = { "profile/days/2026-11-04": { date: "2026-11-04", dayType: "HO", meals: [{ id: "r9", label: "Claude-Eintrag", kcal: 777, protein: 5 }], updatedAt: "2026-11-04T16:00:00.000Z" } };
+    let status = 200;
+    await pg.route("https://api.github.com/repos/a/b/contents/**", (r) => { calls.push(r.request().method());
+      return r.fulfill(status === 200 ? { status, contentType: "application/json", body: JSON.stringify({ sha: "s1", content: Buffer.from(JSON.stringify({ app: "weightplan", docs: remote })).toString("base64") }) } : { status, body: "{}" }); });
+    await pg.evaluate(() => { localStorage.setItem("kurs:syncRepo", "a/b"); localStorage.setItem("kurs:syncToken", "t"); localStorage.setItem("kurs:syncLast", "2026-11-04T08:00:00.000Z"); });
+    const kin0 = Number((await pg.textContent("#gKcal")).replace(/\./g, ""));
+    await pg.addInitScript(() => { if (sessionStorage.peekOff) return; window.__w = []; window.__done = 0; window.WeightplanAndroid = { peek: () => true, getVersion: () => "3.104", phoneSteps: () => JSON.stringify({ "2026-11-04": 4321 }), phoneSetup: () => {}, phoneRefresh: () => {}, widgetData: (j) => window.__w.push(JSON.parse(j)), peekDone: () => { window.__done++; } }; });
+    const dump = () => pg.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+    const before = await dump();
+    await pg.reload(); await pg.waitForFunction(() => window.__done > 0, null, { timeout: 8000 });
+    const w = await pg.evaluate(() => window.__w[window.__w.length - 1]);
+    check(w && w.kin === kin0 + 777, "unseen page counts the entry from GitHub (" + kin0 + " → " + (w && w.kin) + ")");
+    check(w && w.steps >= 4321 && w.goal > 0 && w.days.find((x) => x.d === "2026-11-04").bal === w.kin - w.out, "unseen page counts the phone steps (" + (w && w.steps + " / " + w.goal) + ")");
+    check(w && w.at === Date.parse("2026-11-04T17:00:00Z"), "numbers carry the time of the sync");
+    await pg.waitForTimeout(1200);
+    check(calls.length > 0 && calls.every((m) => m === "GET") && (await dump()) === before && await pg.evaluate(() => window.__done) === 1, "unseen page writes nothing, neither on the phone nor on GitHub (" + calls.join(",") + ")");
+    // no connection: the stored numbers with the time of the last sync, and still an end
+    status = 500; await pg.reload(); await pg.waitForFunction(() => window.__done > 0, null, { timeout: 8000 });
+    const w2 = await pg.evaluate(() => window.__w[window.__w.length - 1]);
+    check(w2 && w2.kin === kin0 && w2.at === Date.parse("2026-11-04T08:00:00Z") && (await dump()) === before, "without a connection: stored numbers, time of the last sync");
+  }],
 ];
 
 (async () => {

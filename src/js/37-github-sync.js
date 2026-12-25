@@ -5,7 +5,7 @@
   let writeSeq = 0, retryT = null, retryN = 0, syncWarn = "";
   // last seen remote file: with its ETag GitHub answers 304 (nothing sent) when nobody changed it since
   let remoteCache = null;
-  function onLocalWrite() { if (!STANDALONE || !syncCfg() || applyingRemote) return; writeSeq++; if (!lsGet(LS + "dirtyAt")) lsSet(LS + "dirtyAt", new Date().toISOString()); clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 800); }
+  function onLocalWrite() { if (PEEK || !STANDALONE || !syncCfg() || applyingRemote) return; writeSeq++; if (!lsGet(LS + "dirtyAt")) lsSet(LS + "dirtyAt", new Date().toISOString()); clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 800); }
   // visible warning: entries not yet on GitHub (more than 20 s) or entries the sync removed
   function updateUnsynced() {
     const el = $("unsynced"); if (!el) return;
@@ -22,8 +22,9 @@
     return out;
   }
   async function gh(cfg, method, body, raw, file, hdr) {
+    if (PEEK && method !== "GET") return { ok: true, status: 200 }; // reading only, see PEEK
     return fetch(`https://api.github.com/repos/${cfg.repo}/contents/${file || SYNC_FILE}`, {
-      method, cache: "no-store",
+      method, cache: PEEK ? "no-cache" : "no-store", // no-cache: the unseen page asks with the ETag and mostly gets "unchanged"
       headers: { Authorization: "Bearer " + cfg.token, Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(hdr || {}), ...(body ? { "Content-Type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {})
     });
@@ -110,7 +111,7 @@
       say(typeof e === "string" ? e : "Keine Verbindung zu GitHub. Deine Einträge sind lokal gespeichert und werden später übertragen.", true);
       clearTimeout(retryT); retryN = Math.min(retryN + 1, 5); retryT = setTimeout(syncNow, Math.min(300000, 10000 * 2 ** (retryN - 1))); updateUnsynced();
     } finally {
-      syncing = false;
+      syncing = false; if (PEEK) peekEnd();
       if (syncAgain) { syncAgain = false; setTimeout(syncNow, 500); }
     }
   }
@@ -130,7 +131,7 @@
     $("syncOff").onclick = () => { try { localStorage.removeItem(LS + "syncToken"); localStorage.removeItem(LS + "syncRepo"); } catch (e) {} $("syncRepo").value = ""; $("syncToken").placeholder = "github_pat_…"; setStatus("syncStatus", "Sync getrennt. Deine Daten bleiben auf diesem Gerät."); updateSyncBtn(); };
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
     setInterval(syncNow, 5 * 60 * 1000);
-    setTimeout(syncNow, 800);
+    if (PEEK && !syncCfg()) setTimeout(peekEnd, 1500); else setTimeout(syncNow, 800);
     $("dataBox").hidden = false; $("verBox").hidden = false;
     try { const v = window.WeightplanAndroid && window.WeightplanAndroid.getVersion ? window.WeightplanAndroid.getVersion() : ""; if (v) { $("appVersion").textContent = "App-Version " + v; $("appVersion").hidden = false; } } catch (e) {}
     initUpdates(); initReminders(); initPhone();

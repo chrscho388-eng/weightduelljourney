@@ -32,7 +32,11 @@
     if (!A || typeof A.widgetData !== "function" || !daysLoaded || !hasProfile) return;
     const t = todayStr(), d = dayDoc(t), mon = wkStart(t), week = [];
     for (let i = 0; i < 7; i++) { const x = addDays(mon, i), doc = dayDoc(x); week.push({ d: x, l: WD[weekday(x)], bal: x <= t && hasData(doc) ? intake(doc) - burn(doc) : null }); }
-    const o = { date: t, kin: Math.round(intake(d)), out: burn(d), target: d.event ? S.eventKcal : S.kcalTarget, std: S.kcalTarget, days: week };
-    const key = JSON.stringify(o); if (key === widgetLast) return; widgetLast = key;
-    try { A.widgetData(JSON.stringify({ ...o, at: Date.now() })); } catch (e) {}
+    const o = { date: t, kin: Math.round(intake(d)), out: burn(d), target: d.event ? S.eventKcal : S.kcalTarget, std: S.kcalTarget, steps: stepsOf(d), goal: (stepGoalFor(t) || {}).full || 0, days: week };
+    const at = PEEK && syncCfg() ? Date.parse(lsGet(LS + "syncLast") || "") || 0 : Date.now(); // unseen: as fresh as the last successful sync
+    const key = JSON.stringify(o) + (PEEK ? at : ""); if (key === widgetLast) return; widgetLast = key;
+    try { A.widgetData(JSON.stringify({ ...o, at })); } catch (e) {}
   }
+  // the unseen page is finished once the synced days have arrived and been counted
+  let peekEnded = false;
+  function peekEnd() { if (peekEnded) return; peekEnded = true; setTimeout(() => { renderAll(); setTimeout(() => { reportWidget(); try { window.WeightplanAndroid.peekDone(); } catch (e) {} }, 300); }, 500); }
