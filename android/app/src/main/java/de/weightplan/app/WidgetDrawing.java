@@ -48,7 +48,7 @@ final class WidgetDrawing {
             text("dann erscheinen hier deine Werte.", pad, h / 2 + 15, 14, muted, TEXT, Paint.Align.LEFT, iw);
             return;
         }
-        // full: ring plus "Gegessen" and "Verbrauch" beside it; too narrow for that: only the ring
+        // full: ring plus "Gegessen", "Verbrauch" and "Bilanz" beside it; too narrow for that: only the ring
         float s = Math.max(.5f, Math.min(1.4f, (h - 2 * pad) / 129f));
         boolean full = iw >= FULL * s + gap + 130;
         if (!full) s = Math.max(.4f, Math.min(s, (iw - gap) * .5f / RING));
@@ -70,10 +70,10 @@ final class WidgetDrawing {
         text(left < 0 ? "kcal drüber" : "kcal übrig", cx, cy + 21 * s, 12 * s, muted, TEXT, Paint.Align.CENTER, 74 * s);
         if (full) {
             float tx = x + 112 * s, tw = w - 112 * s;
-            text("Gegessen", tx, y + 25 * s, 12 * s, muted, TEXT, Paint.Align.LEFT, tw);
-            text(num(kin), tx, y + 42 * s, 16 * s, fg, BOLD, Paint.Align.LEFT, tw);
-            text("Verbrauch", tx, y + 66 * s, 12 * s, muted, TEXT, Paint.Align.LEFT, tw);
-            text(fresh ? num(o.optInt("out")) : "–", tx, y + 83 * s, 16 * s, fg, BOLD, Paint.Align.LEFT, tw);
+            int out = o.optInt("out");
+            pair("Gegessen", num(kin), fg, tx, y + 13 * s, tw, s);
+            pair("Verbrauch", fresh ? num(out) : "–", fg, tx, y + 48 * s, tw, s);
+            pair("Bilanz", fresh ? signed(kin - out) : "–", !fresh ? fg : kin > out ? bad : good, tx, y + 83 * s, tw, s);
         }
         // steps with their goal as a bar
         String count = fresh ? num(steps) : "–", of = full && goal > 0 ? " / " + num(goal) : "";
@@ -84,6 +84,11 @@ final class WidgetDrawing {
         float by = y + 124 * s, bh = 5 * s;
         p.setColor(line); c.drawRoundRect(new RectF(x, by, x + w, by + bh), bh / 2, bh / 2, p);
         if (steps > 0 && goal > 0) { p.setColor(walk); c.drawRoundRect(new RectF(x, by, x + Math.max(bh, w * Math.min(1, steps / (float) goal)), by + bh), bh / 2, bh / 2, p); }
+    }
+
+    private void pair(String label, String value, int color, float x, float y, float w, float s) {
+        text(label, x, y, 12 * s, muted, TEXT, Paint.Align.LEFT, w);
+        text(value, x, y + 16 * s, 16 * s, color, BOLD, Paint.Align.LEFT, w);
     }
 
     private void ring(float cx, float cy, float r, float width, float part, int color) {
