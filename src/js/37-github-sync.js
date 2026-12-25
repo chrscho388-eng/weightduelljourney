@@ -125,7 +125,7 @@
       if (!tok && !lsGet(LS + "syncToken")) { setStatus("syncStatus", "Bitte den Zugangsschlüssel eintragen.", true); return; }
       lsSet(LS + "syncRepo", repo); if (tok) lsSet(LS + "syncToken", tok);
       $("syncToken").value = ""; $("syncToken").placeholder = "gespeichert";
-      updateSyncBtn(); syncNow(true);
+      updateSyncBtn(); syncNow(true); renderNormal();
     };
     $("syncNowBtn").onclick = () => syncNow(true);
     $("syncOff").onclick = () => { try { localStorage.removeItem(LS + "syncToken"); localStorage.removeItem(LS + "syncRepo"); } catch (e) {} $("syncRepo").value = ""; $("syncToken").placeholder = "github_pat_…"; setStatus("syncStatus", "Sync getrennt. Deine Daten bleiben auf diesem Gerät."); updateSyncBtn(); };
@@ -134,18 +134,17 @@
     if (PEEK && !syncCfg()) setTimeout(peekEnd, 1500); else setTimeout(syncNow, 800);
     $("dataBox").hidden = false; $("verBox").hidden = false;
     try { const v = window.WeightplanAndroid && window.WeightplanAndroid.getVersion ? window.WeightplanAndroid.getVersion() : ""; if (v) { $("appVersion").textContent = "App-Version " + v; $("appVersion").hidden = false; } } catch (e) {}
-    initUpdates(); initReminders(); initPhone();
-    $("profilIntro").textContent = "Deine Angaben und Einträge bleiben auf diesem Gerät. Niemand sonst sieht sie.";
+    initUpdates(); initReminders(); initPhone(); initNormal();
     if (lsGet(LS + "apiKey")) $("apiKey").placeholder = "gespeichert";
     $("keySave").onclick = () => {
       const k = $("apiKey").value.trim();
       if (!k.startsWith("sk-")) { setStatus("keyStatus", "Das sieht nicht nach einem API-Schlüssel aus (beginnt mit sk-).", true); return; }
       lsSet(LS + "apiKey", k); $("apiKey").value = ""; $("apiKey").placeholder = "gespeichert";
-      setStatus("keyStatus", "Gespeichert. Schätzung, Plan anpassen und Rezepte sind jetzt verfügbar."); initSample();
+      setStatus("keyStatus", "Gespeichert. Schätzung, Plan anpassen und Rezepte sind jetzt verfügbar."); initSample(); renderNormal();
     };
     $("keyClear").onclick = () => {
       try { localStorage.removeItem(LS + "apiKey"); } catch (e) {}
-      $("apiKey").placeholder = "sk-ant-…"; setStatus("keyStatus", "Schlüssel entfernt."); initSample();
+      $("apiKey").placeholder = "sk-ant-…"; setStatus("keyStatus", "Schlüssel entfernt."); initSample(); renderNormal();
     };
     $("exportBtn").onclick = () => {
       const out = {};

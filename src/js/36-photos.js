@@ -120,7 +120,7 @@
       return {
         doc: (id) => docRef(cpath + "/" + id),
         onSnapshot: (next) => {
-          let prev = {};
+          let prev = {}, first = true;
           return listen(cpath, () => {
             const cur = {}, changes = [];
             keys().filter((k) => k.startsWith(cpath + "/") && !k.slice(cpath.length + 1).includes("/")).forEach((k) => {
@@ -129,7 +129,8 @@
             });
             Object.keys(prev).forEach((id) => { if (!(id in cur)) { const old = JSON.parse(prev[id]); changes.push({ type: "removed", doc: { id, exists: true, data: () => old } }); } });
             prev = cur;
-            if (changes.length) next({ docChanges: () => changes });
+            if (changes.length || first) next({ docChanges: () => changes });
+            first = false; // the first answer always comes, also for an empty collection (else a new person never counts as loaded)
           });
         }
       };
@@ -137,11 +138,11 @@
     return { doc: docRef, collection: collRef, reloadAll: () => Object.keys(listeners).forEach((k) => (listeners[k] || []).forEach((f) => f())) };
   }
   const ESTIMATE_MODEL = "claude-sonnet-5-5";
-  function shrinkImage(file) {
+  function shrinkImage(file, side = 1568) {
     return new Promise((res) => {
       const img = new Image(), url = URL.createObjectURL(file);
       img.onload = () => {
-        const sc = Math.min(1, 1568 / Math.max(img.width, img.height));
+        const sc = Math.min(1, side / Math.max(img.width, img.height));
         const c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
         res(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
@@ -159,29 +160,34 @@
     if (c === "empty") return "Claude hat nichts Verwertbares zurückgegeben.";
     if (c === "bad_key") return "Der API-Schlüssel wurde abgelehnt (Einstellungen › Abgleich und Daten).";
     if (c === "rate_limited") return "Gerade zu viele Anfragen.";
+    if (c === "bad_code") return "Der Einladungscode wird nicht mehr angenommen (Einstellungen › Abgleich und Daten).";
+    if (c === "day_limit") return "Das Tageslimit für Anfragen an Claude ist erreicht. Morgen geht es weiter.";
+    if (c === "server") return (e.detail || "Der Weightplan-Server antwortet nicht") + (/[.!]$/.test(e.detail || "") ? "" : ".");
     if (c === "error") return "Fehler von Claude" + (e.status ? " (" + e.status + (e.detail ? ": " + String(e.detail).slice(0, 140) : "") + ")" : "") + ".";
     return "Unbekannter Fehler" + (c ? " (" + String(c).slice(0, 40) + ")" : e && e.message ? " (" + String(e.message).slice(0, 80) + ")" : "") + ".";
   }
   // token limit per task; only the own API key (STANDALONE) takes it, the claude.ai runtime gets its usual options
   const tok = (n) => STANDALONE ? { maxTokens: n } : {};
   function localSample() {
-    const key = lsGet(LS + "apiKey");
-    if (!key) return null;
+    const key = lsGet(LS + "apiKey"), srv = key ? null : srvCfg(); // an own key always comes first
+    if (!key && !srv) return null;
     return {
       limits: async () => ({ images: { maxCount: 1 } }),
       json: async (prompt, opts) => {
         const content = [], hasImg = !!((opts && opts.images) || []).length;
-        for (const f of (opts && opts.images) || []) { const b64 = await shrinkImage(f); if (b64) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }); }
+        for (const f of (opts && opts.images) || []) { const b64 = await shrinkImage(f, srv ? 1280 : 1568); if (b64) content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } }); }
         content.push({ type: "text", text: prompt });
         const once = async () => {
           let r;
           try {
-            r = await fetch("https://api.anthropic.com/v1/messages", {
+            const max = Math.min(16000, (opts && opts.maxTokens) || 4000);
+            r = srv ? await askServer(srv, content, max, !!(opts && opts.auto)) : await fetch("https://api.anthropic.com/v1/messages", {
               method: "POST",
               headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-              body: JSON.stringify({ model: ESTIMATE_MODEL, max_tokens: Math.min(16000, (opts && opts.maxTokens) || 4000), messages: [{ role: "user", content }] })
+              body: JSON.stringify({ model: ESTIMATE_MODEL, max_tokens: max, messages: [{ role: "user", content }] })
             });
           } catch (e) { throw { code: "network" }; }
+          if (srv && !r.ok) throw await srvError(r);
           if (r.status === 401 || r.status === 403) throw { code: "bad_key" };
           if (r.status === 429 || r.status === 529) throw { code: "rate_limited" };
           if (!r.ok) { let detail = ""; try { const j = await r.json(); detail = j && j.error && j.error.message || ""; } catch (e) {} throw { code: "error", status: r.status, detail }; }

@@ -33,9 +33,13 @@ Beim ersten „kcal schätzen lassen“ fragt die App einmal um Erlaubnis. Die S
 
 Die APK ist eine eigenständige App: `kurs.html` ist eingebaut und läuft ohne claude.ai. Daten liegen auf dem Handy und können über ein privates GitHub-Repo synchronisiert werden. Fotos lassen sich direkt mit der Kamera aufnehmen.
 
-1. Auf dem Handy [Releases → latest](https://github.com/chrscho388-eng/weightduelljourney/releases/tag/latest) öffnen und die neueste `Weightplan-3.<Nummer>.apk` herunterladen (die Web-Variante heißt `Weightplan-Web-2.<Nummer>.apk`).
+1. Auf dem Handy [Releases → latest](https://github.com/chrscho388-eng/weightduelljourney/releases/tag/latest) öffnen und die neueste `Weightplan-4.<Nummer>.apk` herunterladen (die Web-Variante heißt `Weightplan-Web-2.<Nummer>.apk`).
 2. Die Datei antippen und die Installation aus dieser Quelle erlauben („Einstellungen“ → „Aus dieser Quelle zulassen“ → zurück → „Installieren“).
 3. Warnt Google Play Protect („Unbekannte App“): „Trotzdem installieren“. Der Quellcode liegt in `android/`.
+
+### Mit einer Einladung (ohne eigenes Konto)
+
+Wer dich einlädt, schickt dir eine Zeile wie `name.workers.dev/code`. Füg sie im Tab **Profil** unter „Einladung“ ein, dann läuft Claude über den Server dieser Person. Deine Daten bleiben auf deinem Handy. Einen eigenen Server aufsetzen: [server/ANLEITUNG.md](server/ANLEITUNG.md).
 
 ### Sync über GitHub (optional)
 

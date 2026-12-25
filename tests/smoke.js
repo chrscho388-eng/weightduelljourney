@@ -572,7 +572,7 @@ const groups = [
   await pg.click('#themeChips [data-theme-set="light"]'); await pg.waitForTimeout(100);
   check(await pg.evaluate(() => getComputedStyle(document.body).backgroundColor) === "rgb(243, 244, 239)", "light mode can be switched on");
   await pg.click("nav.tabs a[data-tab=profil]"); await pg.click("#changelogBox > summary");
-  check(await pg.isVisible("#changelog .ver") && (await pg.$$("#changelog .ver")).length > 20 && /^3\.\d+/.test(await pg.textContent("#changelog .ver b")), "changelog lists the versions");
+  check(await pg.isVisible("#changelog .ver") && (await pg.$$("#changelog .ver")).length > 20 && /^4\.\d+/.test(await pg.textContent("#changelog .ver b")), "changelog lists the versions");
   }],
   ["D-fotos-sync-update", async ({ pg, errors, openSettings, check }) => {
     const listed = () => pg.$$eval("#mealList .mname", (e) => e.map((x) => x.textContent).join("|"));
@@ -902,6 +902,85 @@ const groups = [
     status = 500; await pg.reload(); await pg.waitForFunction(() => window.__done > 0, null, { timeout: 8000 });
     const w2 = await pg.evaluate(() => window.__w[window.__w.length - 1]);
     check(w2 && w2.kin === kin0 && w2.at === Date.parse("2026-11-04T08:00:00Z") && (await dump()) === before, "without a connection: stored numbers, time of the last sync");
+  }],
+  ["X-normalmodus", async ({ pg, openSettings, check }) => {
+    // 4.0: an invitation instead of an own key and GitHub; the app does the checks and weekly tasks itself
+    const asks = [], code = "test-code-1234567", H = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    let limit = false, broken = false, foreign = 0;
+    const json = (r, status, b) => r.fulfill({ status, headers: H, contentType: "application/json", body: JSON.stringify(b) });
+    const claude = (r, o) => json(r, 200, { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(o) }] });
+    await pg.route("https://api.anthropic.com/**", (r) => { foreign++; return r.abort(); });
+    await pg.route("https://srv.example.workers.dev/**", (r) => {
+      const q = r.request(), h = q.headers(); if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: H });
+      if (h["x-invite"] !== code) return json(r, 401, { error: { type: "bad_code", message: "x" } });
+      if (q.url().endsWith("/v1/status")) return json(r, 200, { name: "Anna", used: 3, limit: 10 });
+      const content = JSON.parse(q.postData()), t = content[content.length - 1].text, kind = h["x-kind"];
+      const what = /zweite, unabhängige Instanz/.test(t) ? "check" : /Korrigiere einen Eintrag/.test(t) ? "answer" : /Erledige ihren Wunsch/.test(t) ? "wish" : /passt den Wochen-Mahlzeitenplan/.test(t) ? "plan" : /Werte die folgende Woche aus/.test(t) ? "review" : /abgeschlossenen Tag/.test(t) ? "day" : "estimate";
+      asks.push({ what, kind, t, images: content.length - 1, max: h["x-max-tokens"] });
+      if (limit) return json(r, 429, { error: { type: "day_limit", message: "x" } });
+      if (broken) return json(r, 200, { stop_reason: "end_turn", content: [{ type: "text", text: "kein json" }] });
+      if (what === "check") return claude(r, { items: [{ nr: 1, kcal: 520, protein: 31 }, { nr: 2, kcal: 900, protein: 40, parts: [{ name: "Nudeln", grams: 200, kcal: 700, protein: 30 }], note: "Die Portion ist größer." }, { nr: 3, kcal: 50, protein: 1, note: "zu hoch", q: "Wie viel war es?" }, { nr: 99, kcal: 1, protein: 1 }] });
+      if (what === "answer") return claude(r, { label: "Kuchen, 80 g", kcal: 280, protein: 4, note: "80 g gerechnet." });
+      if (what === "wish") return claude(r, { status: "done", reply: "Ich habe den Kaffee nachgetragen.", change: [], add: [{ date: "2026-11-04", label: "Kaffee mit Milch", kcal: 40, protein: 2 }], remove: [], types: [{ date: "2026-11-03", type: "Büro" }, { date: "2026-11-02", type: "Unsinn" }], plan: "" });
+      if (what === "plan") return claude(r, { summary: "ok", plan: { days: [{ date: "2026-11-05", meals: [{ slot: "Abend", name: "Linsencurry", detail: "80 g Linsen", kcal: 600, protein: 35, cook: true, parts: [] }] }], swaps: [] } });
+      if (what === "review") return claude(r, { summary: "Gute Woche.", good: ["a"], notice: [], tips: ["b"] });
+      if (what === "day") return claude(r, { summary: "Guter Tag.", tip: "Weiter so." });
+      return claude(r, { seen: "", items: [{ label: "Apfel", kcal: 80, protein: 0 }], note: "" });
+    });
+    const day = (d) => pg.evaluate((k) => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/days/" + k) || "null"), d);
+    const plan = () => pg.evaluate(() => JSON.parse(localStorage.getItem("kurs:data/users/local/profile/plans/2026-11-02") || "null"));
+    // a new person: the profile tab opens with the invitation on top
+    const saved = await pg.evaluate(() => { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } localStorage.clear(); return o; });
+    await pg.reload(); await pg.waitForTimeout(500);
+    check(await pg.isVisible("#inviteBox") && await pg.isVisible("#profileForm"), "a new person sees the invitation field and the profile form");
+    await pg.fill("#inviteIn", "irgendwas"); await pg.click("#inviteSave");
+    check(/keine vollständige Einladung/.test(await pg.textContent("#inviteStatus")), "an incomplete invitation is explained");
+    await pg.fill("#inviteIn", "srv.example.workers.dev/falscher-code-1"); await pg.click("#inviteSave"); await pg.waitForTimeout(300);
+    check(/kennt diesen Code nicht/.test(await pg.textContent("#inviteStatus")) && !(await pg.evaluate(() => localStorage.getItem("kurs:invite"))), "a wrong code is not stored");
+    await pg.fill("#inviteIn", " https://srv.example.workers.dev/" + code + "/ "); await pg.click("#inviteSave"); await pg.waitForTimeout(400);
+    check(!(await pg.isVisible("#inviteBox")) && /Verbunden als Anna/.test(await pg.textContent("#pStatus")), "the right invitation connects");
+    await pg.waitForTimeout(300); check(asks.length === 0, "without a profile nothing is asked by itself");
+    // with data: yesterday's entries are checked, week review and plan are made
+    await pg.evaluate((o) => { const inv = localStorage.getItem("kurs:invite"); localStorage.clear(); for (const k in o) localStorage.setItem(k, o[k]); localStorage.setItem("kurs:invite", inv);
+      localStorage.removeItem("kurs:data/users/local/profile/plans/2026-11-02");
+      for (const x of ["2026-10-28", "2026-10-29", "2026-10-30"]) localStorage.setItem("kurs:data/users/local/profile/days/" + x, JSON.stringify({ date: x, dayType: "HO", updatedAt: x + "T20:00:00.000Z", meals: [{ id: "z" + x, label: "Essen", kcal: 1900, protein: 100 }] }));
+      const px = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+      const est = { nutr: { fat: 10 }, parts: [{ name: "Nudeln", grams: 100, kcal: 300, protein: 10 }] };
+      localStorage.setItem("kurs:data/users/local/profile/days/2026-11-03", JSON.stringify({ date: "2026-11-03", dayType: "HO", updatedAt: "2026-11-03T20:00:00.000Z", meals: [
+        { id: "m1", label: "Brot", kcal: 500, protein: 30, ...est }, { id: "m2", label: "Pasta", kcal: 600, protein: 25, ...est, photo: px }, { id: "m3", label: "Kuchen", kcal: 400, protein: 5 }, { id: "m4", label: "Wartet", kcal: 0, protein: 0, pending: true }] })); }, saved);
+    await pg.reload(); await pg.waitForTimeout(6500); const tm = await day("2026-11-03");
+    const by = (id) => tm.meals.find((m) => m.id === id), q1 = asks.find((a) => a.what === "check");
+    check(q1 && q1.images === 1 && !/Wartet/.test(q1.t) && asks.filter((a) => a.what === "check").length === 1, "yesterday's entries are checked once, with photo, without waiting ones");
+    check(by("m1").kcal === 520 && !by("m1").qa && by("m1").parts[0].kcal === 312, "a difference below 7 % is adjusted without a note, parts follow");
+    check(by("m2").kcal === 900 && /600 → 900 kcal\. Die Portion/.test(by("m2").qa.note) && by("m2").parts[0].grams === 200, "a larger difference is corrected and explained");
+    check(by("m3").kcal === 400 && !by("m3").qa.note && by("m3").qa.q === "Wie viel war es?" && tm.qsAt, "own values stay, Claude only asks");
+    check(asks.every((a) => a.kind === "auto") && (await plan()).days[0].meals[0].name === "Linsencurry", "the plan of the week is made, all by automatic requests (" + asks.map((a) => a.what).join(",") + ")");
+    const revs = await pg.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("/days/") && JSON.parse(localStorage.getItem(k)).review).length);
+    check(revs === 1 && asks.filter((a) => a.what === "review").length === 1, "last week has a review");
+    const n1 = asks.length; await pg.reload(); await pg.waitForTimeout(5500); check(asks.length === n1, "nothing is asked twice after a restart");
+    // answer to the question and a free wish are worked on right away
+    await pg.click("nav.tabs a[data-tab=heute]"); await pg.click("#prevDay"); await pg.waitForTimeout(200);
+    await pg.fill("#mealList .qain", "80 g"); await pg.click('#mealList [data-qa="send"]'); await pg.waitForTimeout(900);
+    const m3 = (await day("2026-11-03")).meals.find((m) => m.id === "m3");
+    check(m3.kcal === 280 && m3.label === "Kuchen, 80 g" && /Nach deiner Antwort „80 g“: 400 → 280/.test(m3.qa.note) && !m3.qa.q, "the answer corrects the entry");
+    await pg.click("#wishBox > summary"); await pg.fill("#wishText", "Trag noch einen Kaffee nach"); await pg.click("#wishSend"); await pg.waitForTimeout(900);
+    const td = await day("2026-11-04"); check(td.meals.filter((m) => m.label === "Kaffee mit Milch").length === 1 && td.wishes[0].status === "done" && /nachgetragen/.test(td.wishes[0].reply) && (await day("2026-11-03")).dayType === "Büro", "a wish is done and answered, a day type can be changed");
+    check(asks[asks.length - 1].kind === "user", "a wish counts as an own request");
+    // estimate, limit and an unusable answer
+    await pg.click("#nextDay"); await pg.fill("#mealText", "Apfel"); await pg.click("#sendBtn"); await pg.waitForTimeout(500);
+    check(await pg.isVisible("#estPreview") && asks[asks.length - 1].kind === "user", "the estimate goes through the server");
+    limit = true; await pg.fill("#mealText", "Birne"); await pg.click("#sendBtn"); await pg.waitForTimeout(500);
+    check(/Tageslimit/.test(await pg.textContent("#estStatus")) && await pg.inputValue("#mealText") === "Birne", "the day limit is explained and the text stays");
+    limit = false; broken = true; await pg.fill("#wishText", "Kaputt"); await pg.click("#wishSend"); await pg.waitForTimeout(900);
+    const nb = asks.length; check(/noch offen/.test(await pg.textContent("#wishStatus")) && (await day("2026-11-04")).wishes[1].status === "open", "a failed wish stays open and says so");
+    await pg.waitForTimeout(1500); check(asks.length === nb, "a failed task is not repeated at once"); broken = false;
+    await openSettings(); await pg.waitForTimeout(300);
+    check(/Anna\. Heute 3 von 10/.test(await pg.textContent("#srvInfo")) && await pg.isChecked("#srvAuto"), "settings show the connection and the requests of the day");
+    // admin: with GitHub or an own key the server is never used, even if an invitation is stored
+    const n2 = asks.length; await pg.evaluate(() => { localStorage.setItem("kurs:syncRepo", "a/b"); localStorage.setItem("kurs:syncToken", "t"); localStorage.setItem("kurs:apiKey", "sk-test"); const k = "kurs:data/users/local/profile/days/2026-11-03", d = JSON.parse(localStorage.getItem(k)); delete d.qsAt; delete d.dayReport; localStorage.setItem(k, JSON.stringify(d)); });
+    await pg.reload(); await pg.waitForTimeout(5500); await openSettings();
+    check(asks.length === n2 && !(await pg.isVisible("#srvBox")) && await pg.isVisible("#syncRepo") && !(await day("2026-11-03")).qsAt, "admin mode: no server, no automatic check");
+    check(foreign > 0 && await pg.evaluate(() => { location.hash = "#profil"; return new Promise((r) => setTimeout(() => r(document.getElementById("inviteBox").hidden), 200)); }), "admin mode uses the own key, no invitation field");
   }],
 ];
 

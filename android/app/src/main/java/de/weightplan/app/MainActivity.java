@@ -52,7 +52,13 @@ public class MainActivity extends Activity {
      * Version of the native shell (Java code, bridge, manifest). Raise it whenever something here changes:
      * releases with a higher number need a real APK install; all others only swap the page (no installer).
      */
-    static final int NATIVE = 11;
+    static final int NATIVE = 12;
+    /** Build 106 is shown as 4.0; the build number itself keeps rising, updates compare that. Same rule in build.gradle and android.yml. */
+    private static final int V4_BUILD = 106;
+
+    static String versionName(int build) {
+        return build >= V4_BUILD ? "4." + (build - V4_BUILD) : "3." + build;
+    }
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
@@ -328,6 +334,28 @@ public class MainActivity extends Activity {
         return c;
     }
 
+    /**
+     * The address behind the APK link. The GitHub app takes over every github.com link and shows the release page instead;
+     * the file server's own address goes straight to the browser's download. It is valid for a few minutes, so it is asked for on each tap.
+     */
+    private String directApkUrl() {
+        try {
+            String url = APK_URL;
+            for (int i = 0; i < 4; i++) {
+                HttpURLConnection c = open(url);
+                c.setInstanceFollowRedirects(false);
+                int code = c.getResponseCode();
+                String next = c.getHeaderField("Location");
+                c.disconnect();
+                if (code < 300 || code > 399 || next == null) break;
+                url = new URL(new URL(url), next).toString();
+                Uri u = Uri.parse(url);
+                if ("https".equals(u.getScheme()) && u.getHost() != null && u.getHost().endsWith(".githubusercontent.com")) return url;
+            }
+        } catch (Exception e) { /* no connection or GitHub changed something: the normal link */ }
+        return APK_URL;
+    }
+
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
@@ -415,10 +443,10 @@ public class MainActivity extends Activity {
             return arr.toString();
         }
 
-        /** Version name of the installed app, e.g. "3.12". */
+        /** Version name of the installed app, e.g. "4.2". */
         @JavascriptInterface
         public String getVersion() {
-            return "3." + currentBuild();
+            return versionName(currentBuild());
         }
 
         /** Shows a freshly downloaded page right away. */
@@ -466,10 +494,10 @@ public class MainActivity extends Activity {
                     if (u.getResponseCode() == 200) {
                         JSONObject j = new JSONObject(readAll(u));
                         int build = j.optInt("build", 0), nat = j.optInt("native", 0);
-                        if (nat > NATIVE) { toPage("available", "3." + build); return; }
-                        if (build <= currentBuild()) { toPage("current", "3." + currentBuild()); return; }
+                        if (nat > NATIVE) { toPage("available", versionName(build)); return; }
+                        if (build <= currentBuild()) { toPage("current", versionName(currentBuild())); return; }
                         boolean ok = downloadPage(build);
-                        toPage(ok ? "page" : "error", ok ? "3." + build : "Download der neuen Version fehlgeschlagen.");
+                        toPage(ok ? "page" : "error", ok ? versionName(build) : "Download der neuen Version fehlgeschlagen.");
                         return;
                     }
                     toPage("error", "Keine Update-Info gefunden (" + u.getResponseCode() + ").");
@@ -485,14 +513,17 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public void installUpdate() {
-            runOnUiThread(() -> {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL)));
-                    toPage("browser", "");
-                } catch (ActivityNotFoundException e) {
-                    toPage("error", "Kein Browser gefunden.");
-                }
-            });
+            new Thread(() -> {
+                String url = directApkUrl();
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                        toPage("browser", "");
+                    } catch (ActivityNotFoundException e) {
+                        toPage("error", "Kein Browser gefunden.");
+                    }
+                });
+            }).start();
         }
 
         /** Saves a text file into Downloads and returns where it went, or "" on failure. */

@@ -9,13 +9,14 @@
   }
   function answerWish(date, id, a) {
     saveDay(date, (d) => { const w = (d.wishes || []).find((x) => x.id === id); if (w) { w.answer = a.slice(0, 300); w.answerAt = new Date().toISOString(); w.status = "open"; } });
+    normalNow();
   }
   function wishHtml(w, date) {
     const ask = w.status === "ask";
-    return `<div class="qa${ask ? " open" : ""}" data-wish="${esc(w.id)}" data-date="${date}"><div class="small label">Dein Wunsch · ${WD[weekday(date)]} ${dm(date)} · ${WISH_STATE[w.status] || WISH_STATE.open}</div>`
+    return `<div class="qa${ask ? " open" : ""}" data-wish="${esc(w.id)}" data-date="${date}"><div class="small label">Dein Wunsch · ${WD[weekday(date)]} ${dm(date)} · ${normalMode() && w.status === "open" ? "Claude arbeitet daran" : WISH_STATE[w.status] || WISH_STATE.open}</div>`
       + `<div>${esc(w.text)}</div>`
       + (w.reply ? `<div class="qaq"><b>Claude:</b> ${esc(w.reply)}</div>` : "")
-      + (w.answer && !ask ? `<div class="muted">Deine Antwort: „${esc(w.answer)}“${w.status === "open" ? ", wird beim nächsten Abgleich bearbeitet" : ""}.</div>` : "")
+      + (w.answer && !ask ? `<div class="muted">Deine Antwort: „${esc(w.answer)}“${w.status === "open" && !normalMode() ? ", wird beim nächsten Abgleich bearbeitet" : ""}.</div>` : "")
       + (ask ? `<div class="qarow"><input type="text" class="qain" maxlength="300" placeholder="Deine Antwort"><button class="btn" type="button" data-wa="send" style="padding:4px 10px;font-size:13px">Antworten</button></div>` : "")
       + `</div>`;
   }
@@ -32,7 +33,7 @@
     if (!items.length) { el.innerHTML = ""; return; }
     const open = items.filter((x) => x.open).length, wait = items.filter((x) => x.w && x.w.status === "open").length;
     const keep = el.querySelector("details"), wasOpen = keep ? keep.open : open > 0;
-    el.innerHTML = `<details class="panel qalist"${wasOpen ? " open" : ""}><summary>${open ? `<span class="pill warn">${open === 1 ? "1 Rückfrage" : open + " Rückfragen"} offen</span> ` : ""}${items.length} ${items.length === 1 ? "Eintrag" : "Einträge"}${wait ? `, ${wait} warten auf den Abgleich` : ""}</summary>`
+    el.innerHTML = `<details class="panel qalist"${wasOpen ? " open" : ""}><summary>${open ? `<span class="pill warn">${open === 1 ? "1 Rückfrage" : open + " Rückfragen"} offen</span> ` : ""}${items.length} ${items.length === 1 ? "Eintrag" : "Einträge"}${wait ? `, ${wait} ${normalMode() ? "in Arbeit" : "warten auf den Abgleich"}` : ""}</summary>`
       + items.map((x, i) => x.w ? wishHtml(x.w, x.date)
         : `<div class="qa${x.open ? " open" : ""}" data-i="${i}"><button class="linkbtn small" type="button" data-day="${x.date}">${WD[weekday(x.date)]} ${dm(x.date)} · ${esc(x.m.label)} ›</button>${qaInner(x.m, x.date)}</div>`).join("") + `</details>`;
     el.querySelectorAll(".qa[data-i]").forEach((box) => { const x = items[+box.dataset.i]; qaWire(box, x.date, x.m.id); });
@@ -43,14 +44,14 @@
     });
     el.querySelectorAll("[data-day]").forEach((b) => b.onclick = () => { curDay = b.dataset.day; endEdit(); location.hash = "#heute"; renderDay(); });
   }
-  // the wish field in Heute (needs the sync, so only where the sync is set up)
+  // the wish field in Heute (answered at the sync, in normal mode right away by the app itself)
   function renderWishBox() {
-    const box = $("wishBox"); box.hidden = !requestMode();
+    const box = $("wishBox"); box.hidden = !(requestMode() || normalMode());
   }
   $("wishSend").onclick = () => {
     const t = $("wishText").value.trim();
     if (!t) { setStatus("wishStatus", "Schreib zuerst, was Claude ändern soll.", true); return; }
     if (!addWish(t)) return;
-    $("wishText").value = ""; setStatus("wishStatus", "An Claude geschickt. Die Rückmeldung steht im Woche-Tab unter „Anfragen“, sobald der Abgleich durch ist.");
-    renderWeekAsks();
+    $("wishText").value = ""; setStatus("wishStatus", normalMode() ? "Claude kümmert sich darum. Die Rückmeldung steht gleich im Woche-Tab unter „Anfragen“." : "An Claude geschickt. Die Rückmeldung steht im Woche-Tab unter „Anfragen“, sobald der Abgleich durch ist.");
+    renderWeekAsks(); normalNow();
   };

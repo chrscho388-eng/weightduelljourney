@@ -38,7 +38,7 @@
     </div>
 
     <details class="panel" id="wishBox" hidden style="margin-top:12px"><summary>Änderung an Claude melden</summary>
-      <p class="small muted" style="margin:8px 0">Schreib, was geändert oder ergänzt werden soll („Topfencreme war ohne Zucker“, „Dienstag war ich im Büro“, „Rezept mit Hähnchen statt Pute“). Claude erledigt es beim nächsten Abgleich und meldet sich im Woche-Tab.</p>
+      <p class="small muted" id="wishHint" style="margin:8px 0">Schreib, was geändert oder ergänzt werden soll („Topfencreme war ohne Zucker“, „Dienstag war ich im Büro“, „Rezept mit Hähnchen statt Pute“). Claude erledigt es beim nächsten Abgleich und meldet sich im Woche-Tab.</p>
       <textarea id="wishText" rows="3" maxlength="600" placeholder="Was soll Claude ändern oder hinzufügen?"></textarea>
       <div class="btnrow"><button class="btn" type="button" id="wishSend">An Claude senden</button></div><span class="status small" id="wishStatus"></span>
     </details>
@@ -229,6 +229,14 @@
   <section id="view-profil" data-view hidden>
     <h2 id="profilTitle">Dein Profil</h2>
     <p class="small muted" id="profilIntro">Deine Angaben und Einträge sind privat. Niemand sonst sieht sie, auch nicht die Person, die dir die App geteilt hat.</p>
+    <div class="panel" id="inviteBox" hidden style="margin-bottom:14px">
+      <h3 style="margin-top:0">Einladung</h3>
+      <p class="small" style="margin:0 0 8px">Hast du eine Einladung bekommen? Füg sie hier ein, dann schätzt Claude deine Mahlzeiten, schreibt Wochenpläne und prüft deine Einträge. Ohne Einladung trägst du kcal und Eiweiß selbst ein.</p>
+      <div class="field"><label class="label" for="inviteIn">Einladung</label><input id="inviteIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="name.workers.dev/code"></div>
+      <div class="btnrow"><button class="btn" type="button" id="inviteSave">Verbinden</button></div>
+      <div class="status" id="inviteStatus"></div>
+      <p class="small muted" style="margin:6px 0 0">Deine Daten bleiben auf diesem Handy. Damit Claude arbeiten kann, gehen Einträge, Fotos und die nötigen Angaben aus deinem Profil (z. B. Alter, Gewicht, Ziele) über den Server der Person, die dich eingeladen hat, an Claude (Anthropic). Der Server speichert davon nichts, er zählt nur deine Anfragen pro Tag. Für die Verarbeitung bei Anthropic gelten deren Regeln.</p>
+    </div>
     <form id="profileForm" class="panel">
       <div class="fields">
         <div class="field"><label class="label" for="pName">Name (optional)</label><input id="pName" type="text" maxlength="40"></div>
@@ -287,6 +295,7 @@
       </ul>
       <h4>Einstellungen: wie die App rechnet</h4><ul>
         <li>Steigungen, Tempo, Wiegetag, Schrittziele, Tagesarten und feste Einträge (zum Beispiel dein Kaffee), Event-Rahmen und Einkaufsliste anpassen. Alle Werte sind vorbelegt.</li>
+        <li>Handy-App: Mit einer Einladung nutzt du Claude ohne eigenes Konto. Claude prüft dann auch von selbst deine Einträge vom Vortag und erstellt Wochenrückblick und Wochenplan (abschaltbar unter „Abgleich und Daten“).</li>
         <li>Hinweise für die Schätzung, zum Beispiel welche Marke dein Joghurt hat.</li>
         <li>Helle oder dunkle Darstellung.</li>
         <li>Handy-App: Erinnerung ans Wiegen und an die Schritte, Schritte vom Handy-Schrittzähler und Gewicht von der Waage (Health Connect), Daten sicher in deinem eigenen GitHub-Konto, Updates kommen von selbst.</li>
@@ -372,6 +381,13 @@
         <p class="small" style="margin:0 0 10px">Deine Daten liegen nur auf diesem Gerät. Sichere sie ab und zu als Datei, besonders bevor du Browserdaten löschst oder das Gerät wechselst.</p>
         <div class="btnrow" style="margin-top:0"><button class="btn ghost" type="button" id="exportBtn">Daten sichern</button><label class="btn ghost">Daten laden<input type="file" id="importInput" accept="application/json,.json" hidden></label></div>
         <div class="status" id="ioStatus"></div>
+        <div id="srvBox" hidden>
+          <h3 style="margin-top:18px">Claude über Einladung</h3>
+          <p class="small" id="srvInfo" style="margin:0 0 8px"></p>
+          <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="srvAuto" style="width:auto"> Automatisch: Einträge des Vortags prüfen, Wochenrückblick und Wochenplan erstellen</label>
+          <div class="btnrow"><button class="btn ghost" type="button" id="inviteOff">Einladung entfernen</button></div>
+        </div>
+        <details id="adminBox" style="margin-top:16px"><summary>Admin: eigener API-Schlüssel und GitHub</summary>
         <div class="field" style="margin-top:14px"><label class="label" for="apiKey">Anthropic-API-Schlüssel (optional, für Schätzung, Plan und Rezepte)</label><input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-…"></div>
         <p class="small muted" style="margin:6px 0 0">Ohne Schlüssel trägst du kcal und Eiweiß selbst ein. Mit Schlüssel schätzt Claude aus Text oder Foto. Der Schlüssel bleibt nur in diesem Browser, die Kosten laufen über dein Anthropic-Konto (ca. 1 Cent pro Schätzung). Einen Schlüssel bekommst du unter console.anthropic.com.</p>
         <div class="btnrow"><button class="btn ghost" type="button" id="keySave">Schlüssel speichern</button><button class="btn ghost" type="button" id="keyClear">Schlüssel entfernen</button></div>
@@ -384,6 +400,7 @@
         </div>
         <div class="btnrow"><button class="btn ghost" type="button" id="syncSave">Verbinden und synchronisieren</button><button class="btn ghost" type="button" id="syncNowBtn">Jetzt synchronisieren</button><button class="btn ghost" type="button" id="syncOff">Trennen</button></div>
         <div class="status" id="syncStatus"></div>
+        </details>
       </div>
     </details>
     <details class="panel changelog" id="verBox" hidden><summary>Version und Update</summary>

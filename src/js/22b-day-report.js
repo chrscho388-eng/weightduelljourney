@@ -40,7 +40,7 @@ Antworte NUR mit JSON: {"summary": "1–2 Sätze Einschätzung des Tages${live ?
         return;
       }
       if (manual) setStatus("dayReportStatus", "Claude schaut sich den Tag an …");
-      const res = await sample.json(dayReportPrompt(date), { modelTier: "default", ...tok(1000) });
+      const res = await sample.json(dayReportPrompt(date), { modelTier: "default", ...tok(1000), auto: !manual });
       const summary = String((res && res.summary) || "").slice(0, 600), tip = String((res && res.tip) || "").slice(0, 400);
       if (!summary) throw { code: "empty" };
       saveDay(date, (d) => { d.dayReport = { summary, tip, at: new Date().toISOString(), ...(live ? { live: true } : {}) }; delete d.dayReportRequested; });

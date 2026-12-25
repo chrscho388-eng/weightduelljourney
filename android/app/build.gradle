@@ -14,7 +14,7 @@ android {
         // Every CI build gets a higher version so Android accepts it as an update.
         def build = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
         versionCode 100 + build
-        versionName "3." + build
+        versionName build >= 106 ? "4." + (build - 106) : "3." + build // same rule in MainActivity.versionName and android.yml
     }
 
     signingConfigs {

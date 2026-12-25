@@ -21,7 +21,7 @@
     return (qa.note ? `<div>${esc(qa.note)}</div>` : "")
       + (qa.q ? `<div class="qaq"><b>Rückfrage:</b> ${esc(qa.q)}</div>` : "")
       + (qaOpen(qa) ? `<div class="qarow"><input type="text" class="qain" maxlength="300" placeholder="Deine Antwort, z. B. eher 55 g"><button class="btn" type="button" data-qa="send" style="padding:4px 10px;font-size:13px">Antworten</button></div>`
-        : qa.answer ? `<div class="muted">Deine Antwort: „${esc(qa.answer)}“, wird beim nächsten Abgleich geprüft.</div>` : "")
+        : qa.answer ? `<div class="muted">Deine Antwort: „${esc(qa.answer)}“, ${normalMode() ? "Claude prüft sie gerade" : "wird beim nächsten Abgleich geprüft"}.</div>` : "")
       + (!qaOpen(qa) && !qa.answer ? `<button class="x qax" type="button" data-qa="hide" aria-label="Anmerkung ausblenden">×</button>` : "");
   }
   function qaWire(box, date, id) {
@@ -31,7 +31,7 @@
       const inp = box.querySelector(".qain"), a = inp.value.trim();
       if (!a) { inp.focus(); return; }
       saveDay(date, (d) => { const mm = (d.meals || []).find((x) => x.id === id); if (mm && mm.qa) { mm.qa.answer = a.slice(0, 300); mm.qa.answerAt = new Date().toISOString(); } });
-      renderDay();
+      renderDay(); normalNow();
     });
     const inp = box.querySelector(".qain"); if (inp) inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); box.querySelector('[data-qa="send"]').click(); } };
   }
