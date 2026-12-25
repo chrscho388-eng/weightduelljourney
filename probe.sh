@@ -6,7 +6,7 @@ adb shell am force-stop de.weightplan.app; adb shell am start -W -n de.weightpla
 # background refresh with the app closed: seed the page's storage, run the planned job, then tap the symbol
 P=de.weightplan.app
 data() { adb shell run-as $P cat shared_prefs/widget.xml | sed 's/&quot;/"/g'; }
-adb shell cmd uimode night yes; sleep 4; adb exec-out screencap -p > probe-out/dunkel.png
+adb shell cmd uimode night yes; sleep 12; adb exec-out screencap -p > probe-out/dunkel.png
 adb shell dumpsys jobscheduler | grep -A12 "WidgetSync" | head -40 > probe-out/jobs.txt
 adb shell am force-stop $P; adb shell am start -W -n $P/.WidgetProbe --ez seed true; sleep 12
 adb shell am start -W -n $P/.WidgetProbe; adb shell am start -n $P/.WidgetProbe -f 0x10008000; sleep 6
