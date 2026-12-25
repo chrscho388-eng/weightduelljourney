@@ -1,4 +1,4 @@
-mkdir -p probe-out
+mkdir -p probe-out; adb logcat -G 16M
 adb install android/app/build/outputs/apk/debug/app-debug.apk
 adb shell appwidget grantbind --package de.weightplan.app --user 0
 adb shell am start -W -n de.weightplan.app/.WidgetProbe; sleep 5; adb exec-out screencap -p > probe-out/leer.png
@@ -12,11 +12,11 @@ adb shell am force-stop $P; adb shell am start -W -n $P/.WidgetProbe --ez seed t
 adb shell am start -W -n $P/.WidgetProbe; adb shell am start -n $P/.WidgetProbe -f 0x10008000; sleep 6
 adb shell cmd jobscheduler run -f $P 41; sleep 20; data > probe-out/d1.txt
 adb shell input tap 965 172; sleep 15; data > probe-out/d2.txt; adb exec-out screencap -p > probe-out/sync.png
-adb logcat -d | grep -i "PROBE\|AppWidgetHostView\|AndroidRuntime" | tail -150 | tee probe-out/log.txt
+adb logcat -d -s PROBE:* AndroidRuntime:* AppWidgetHostView:* chromium:* | tee probe-out/log.txt
 # the run fails when the widget was not bound, could not be shown, or its colours are missing in a picture
-trap 'echo "::error::Zeile $LINENO: $BASH_COMMAND | $(grep -A6 "FATAL\|x$\|inflating" probe-out/log.txt | cut -c1-160 | head -9 | tr "\n" "~")"' ERR
+trap 'echo "::error::Zeile $LINENO: $BASH_COMMAND | $(grep -A6 "FATAL\|PROBE\|inflating" probe-out/log.txt | cut -c1-160 | head -9 | tr "\n" "~")"' ERR
 set -eE
-test "$(grep -c 'bind true' probe-out/log.txt)" -ge 4
+test "$(grep -c 'bind true' probe-out/log.txt || true)" -ge 4
 ! grep -qi "error inflating\|FATAL EXCEPTION\|couldn't add widget\|updateAppWidget couldn't" probe-out/log.txt
 pip install -q pillow --break-system-packages
 python3 - <<'P'
