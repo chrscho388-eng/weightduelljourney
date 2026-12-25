@@ -12,9 +12,10 @@ adb shell am force-stop $P; adb shell am start -W -n $P/.WidgetProbe --ez seed t
 adb shell am start -W -n $P/.WidgetProbe; adb shell am start -n $P/.WidgetProbe -f 0x10008000; sleep 6
 adb shell cmd jobscheduler run -f $P 41; sleep 20; data > probe-out/d1.txt
 adb shell input tap 965 172; sleep 15; data > probe-out/d2.txt; adb exec-out screencap -p > probe-out/sync.png
-adb logcat -d | grep -i "PROBE\|AppWidgetHostView\|AndroidRuntime" | tail -60 | tee probe-out/log.txt
+adb logcat -d | grep -i "PROBE\|AppWidgetHostView\|AndroidRuntime" | tail -150 | tee probe-out/log.txt
 # the run fails when the widget was not bound, could not be shown, or its colours are missing in a picture
-set -e
+trap 'echo "::error::Zeile $LINENO: $BASH_COMMAND | $(grep -A6 "FATAL\|x$\|inflating" probe-out/log.txt | cut -c1-160 | head -9 | tr "\n" "~")"' ERR
+set -eE
 test "$(grep -c 'bind true' probe-out/log.txt)" -ge 4
 ! grep -qi "error inflating\|FATAL EXCEPTION\|couldn't add widget\|updateAppWidget couldn't" probe-out/log.txt
 pip install -q pillow --break-system-packages
@@ -24,7 +25,7 @@ def n(f, c):
     im = Image.open(f"probe-out/{f}.png").convert("RGB"); w = [int(c[i:i+2], 16) for i in (0, 2, 4)]
     return sum(1 for p in im.getdata() if all(abs(a - b) < 6 for a, b in zip(p, w)))
 r = {k: n(*k) for k in [("leer", "FFFFFF"), ("leer", "2E6A4E"), ("hell", "FFFFFF"), ("hell", "2E6A4E"), ("hell", "B42318"), ("dunkel", "1C221E"), ("dunkel", "6CC296"), ("dunkel", "F08A7E"), ("dunkel", "FFFFFF")]}
-print(r)
+print("::notice::Farben " + str(r))
 assert r["leer", "FFFFFF"] > 200000 and r["leer", "2E6A4E"] < 200, "empty state"
 assert r["hell", "FFFFFF"] > 200000 and r["hell", "2E6A4E"] > 20000 and r["hell", "B42318"] > 1000, "light"
 assert r["dunkel", "1C221E"] > 200000 and r["dunkel", "6CC296"] > 20000 and r["dunkel", "F08A7E"] > 1000 and r["dunkel", "FFFFFF"] < 20000, "dark"
